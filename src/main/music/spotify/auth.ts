@@ -32,12 +32,9 @@ export type AuthDeps = {
 
 /** Authorization Code with PKCE (S256): system browser + loopback redirect. No client secret. */
 export class SpotifyAuth implements TokenSource {
-  private readonly deps: AuthDeps;
   tokenRequests = 0;
 
-  constructor(deps: AuthDeps) {
-    this.deps = deps;
-  }
+  constructor(private readonly deps: AuthDeps) {}
 
   isSignedIn(): boolean {
     return this.deps.store.load() !== null;

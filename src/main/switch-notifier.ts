@@ -55,11 +55,8 @@ type NotifierDeps = {
  */
 export class SwitchNotifier {
   private lastProblem: FailReason | null = null;
-  private readonly deps: NotifierDeps;
 
-  constructor(deps: NotifierDeps) {
-    this.deps = deps;
-  }
+  constructor(private readonly deps: NotifierDeps) {}
 
   played(result: PlayResult, profile: { name: string; playlistName: string | null }): void {
     const problem = result.outcome === 'failed' ? result.reason : null;
@@ -83,11 +80,7 @@ const KEY = 'notifySwitches';
 
 /** "Show a notification when playapp switches or pauses": on unless turned off, kept in the meta table. */
 export class NotifySetting {
-  private readonly meta: MetaRepository;
-
-  constructor(meta: MetaRepository) {
-    this.meta = meta;
-  }
+  constructor(private readonly meta: MetaRepository) {}
 
   isOn(): boolean {
     return this.meta.get(KEY) !== 'off';

@@ -16,15 +16,13 @@ export const coreProfileId = (id: number): string => String(id);
  * rolled back. Listeners hear about each successful change once, after it's committed.
  */
 export class ConfigService {
-  private readonly store: Store;
-  private readonly ownProcess: string;
   private readonly listeners: ((config: Config) => void)[] = [];
   private depth = 0;
 
-  constructor(store: Store, ownProcess: string) {
-    this.store = store;
-    this.ownProcess = ownProcess;
-  }
+  constructor(
+    private readonly store: Store,
+    private readonly ownProcess: string,
+  ) {}
 
   build(): Config {
     const settings = this.store.settings.get();

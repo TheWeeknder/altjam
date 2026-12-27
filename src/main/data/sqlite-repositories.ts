@@ -26,11 +26,7 @@ type AppRow = { profile_id: number; process_name: string; display_name: string |
 type PlaylistRow = { profile_id: number; uri: string; name: string | null };
 
 class SqliteProfiles implements ProfileRepository {
-  private readonly db: Db;
-
-  constructor(db: Db) {
-    this.db = db;
-  }
+  constructor(private readonly db: Db) {}
 
   list(): ProfileRecord[] {
     const rows = this.db.all<ProfileRow>('SELECT id, name, created_at FROM profiles ORDER BY id');
@@ -140,11 +136,7 @@ function toRecord(row: ProfileRow, apps: AppRow[], playlists: PlaylistRow[]): Pr
 }
 
 class SqliteIgnoredApps implements IgnoredAppsRepository {
-  private readonly db: Db;
-
-  constructor(db: Db) {
-    this.db = db;
-  }
+  constructor(private readonly db: Db) {}
 
   list(): string[] {
     return this.db
@@ -168,11 +160,7 @@ class SqliteIgnoredApps implements IgnoredAppsRepository {
 type SettingsRow = { enter_dwell_ms: number; leave_dwell_ms: number; manual_override_ms: number };
 
 class SqliteSettings implements SettingsRepository {
-  private readonly db: Db;
-
-  constructor(db: Db) {
-    this.db = db;
-  }
+  constructor(private readonly db: Db) {}
 
   get(): SettingsRecord {
     const row = this.db.get<SettingsRow>(
@@ -199,11 +187,7 @@ class SqliteSettings implements SettingsRepository {
 }
 
 class SqliteMeta implements MetaRepository {
-  private readonly db: Db;
-
-  constructor(db: Db) {
-    this.db = db;
-  }
+  constructor(private readonly db: Db) {}
 
   get(key: string): string | null {
     return this.db.get<{ value: string }>('SELECT value FROM meta WHERE key = ?', key)?.value ?? null;

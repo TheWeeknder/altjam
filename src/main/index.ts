@@ -4,7 +4,7 @@ import { app, nativeImage, Notification, safeStorage, shell, systemPreferences }
 import { accentColor, accountView, buildAppState } from './app-state.js';
 import { AppNames } from './apps/app-names.js';
 import { RecentApps } from './apps/recent-apps.js';
-import { listRunningApps, listWindowedApps } from './apps/running-apps.js';
+import { listApps } from './apps/running-apps.js';
 import { resolveWebApps, WebApps, withWebApps } from './apps/web-apps.js';
 import { resolveClientId } from './config/client-id.js';
 import { Switcher } from './core/switcher.js';
@@ -244,7 +244,7 @@ async function main(): Promise<void> {
       account: () => accountView(music.auth, music.isSigningIn()),
       recentApps: () => recentApps.list(),
       runningApps: async (all) => {
-        const [programs, web] = await Promise.all([all ? listRunningApps() : listWindowedApps(), webApps.open()]);
+        const [programs, web] = await Promise.all([listApps(!all), webApps.open()]);
         const apps = withWebApps(programs, web);
         for (const a of apps) appNames.remember(a.processName, a.description);
         return apps;

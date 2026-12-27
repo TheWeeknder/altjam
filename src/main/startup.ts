@@ -14,13 +14,10 @@ export type LoginItems = {
  * the repo, which must never start at login.
  */
 export class Startup {
-  private readonly packaged: boolean;
-  private readonly items: LoginItems;
-
-  constructor(packaged: boolean, items: LoginItems) {
-    this.packaged = packaged;
-    this.items = items;
-  }
+  constructor(
+    private readonly packaged: boolean,
+    private readonly items: LoginItems,
+  ) {}
 
   view(): StartupView {
     return this.packaged ? { available: true, on: this.items.willLaunch() } : { available: false, on: false };

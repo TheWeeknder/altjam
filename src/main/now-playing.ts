@@ -109,10 +109,8 @@ export class NowPlaying {
   private again = false;
   private soonMs: number | null = null; // a control asked for an early refresh while one was running
   private lastLogged = '';
-  private readonly deps: NowPlayingDeps;
 
-  constructor(deps: NowPlayingDeps) {
-    this.deps = deps;
+  constructor(private readonly deps: NowPlayingDeps) {
     this.view = deps.player === null ? { kind: 'unavailable', problem: 'mock' } : { kind: 'nothing' };
   }
 

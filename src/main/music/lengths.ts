@@ -2,18 +2,16 @@
  * Playlist lengths for the picker (D44): read from Spotify 2 playlists at a time, only for
  * playlists in the last list, kept in memory until the next list, sign-out or quit.
  */
+import { limiter } from './limit.js';
+
 const MAX_AT_ONCE = 2;
 
 export class PlaylistLengths {
   private known = new Set<string>();
   private cache = new Map<string, Promise<number | null>>();
-  private running = 0;
-  private readonly waiting: (() => void)[] = [];
-  private readonly read: (uri: string) => Promise<number | null>;
+  private readonly limited = limiter(MAX_AT_ONCE);
 
-  constructor(read: (uri: string) => Promise<number | null>) {
-    this.read = read;
-  }
+  constructor(private readonly read: (uri: string) => Promise<number | null>) {}
 
   /** After each playlist list: only these may be read, and earlier lengths are dropped. */
   remember(uris: readonly string[]): void {
@@ -29,16 +27,5 @@ export class PlaylistLengths {
     const result = this.limited(() => this.read(uri)).catch(() => null);
     this.cache.set(uri, result);
     return result;
-  }
-
-  private async limited<T>(task: () => Promise<T>): Promise<T> {
-    if (this.running >= MAX_AT_ONCE) await new Promise<void>((resolve) => this.waiting.push(resolve));
-    this.running++;
-    try {
-      return await task();
-    } finally {
-      this.running--;
-      this.waiting.shift()?.();
-    }
   }
 }

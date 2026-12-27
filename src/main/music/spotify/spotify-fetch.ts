@@ -23,19 +23,15 @@ export function apiPath(url: string): string | null {
  */
 export class SpotifyApi {
   calls = 0;
-  private readonly auth: TokenSource;
-  private readonly fetch: typeof fetch;
-  private readonly scheduler: Scheduler;
-  private readonly log: (message: string) => void;
   /** When each endpoint that hit the quota may be called again (scheduler time). */
   private readonly blockedUntil = new Map<string, number>();
 
-  constructor(auth: TokenSource, fetchFn: typeof fetch, scheduler: Scheduler, log: (message: string) => void) {
-    this.auth = auth;
-    this.fetch = fetchFn;
-    this.scheduler = scheduler;
-    this.log = log;
-  }
+  constructor(
+    private readonly auth: TokenSource,
+    private readonly fetch: typeof globalThis.fetch,
+    private readonly scheduler: Scheduler,
+    private readonly log: (message: string) => void,
+  ) {}
 
   async request(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<ApiResponse> {
     const endpoint = endpointOf(method, path);

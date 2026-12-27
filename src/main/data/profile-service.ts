@@ -16,17 +16,12 @@ const MOCK_PLAYLIST = /^mock:[a-z0-9-]{1,40}$/;
  * message; createConfig (through ConfigService.change) is the last safety net.
  */
 export class ProfileService {
-  private readonly store: Store;
-  private readonly config: ConfigService;
-  private readonly ownProcess: string;
-  private readonly now: () => number;
-
-  constructor(store: Store, config: ConfigService, ownProcess: string, now: () => number = Date.now) {
-    this.store = store;
-    this.config = config;
-    this.ownProcess = ownProcess;
-    this.now = now;
-  }
+  constructor(
+    private readonly store: Store,
+    private readonly config: ConfigService,
+    private readonly ownProcess: string,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   list(): ProfileSummary[] {
     return this.store.profiles.list().map((p) => ({ ...p, active: isActive(p) }));

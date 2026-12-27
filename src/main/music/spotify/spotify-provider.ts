@@ -46,25 +46,14 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
   private lastStarted: string | null = null; // the playlist playapp last started this session
   private premiumRequired = false; // after PREMIUM_REQUIRED, stop calling until the next sign-in
   private listed: { at: number; playlists: PlaylistChoice[] } | null = null;
-  private readonly api: SpotifyApi;
-  private readonly auth: TokenSource;
-  private readonly hostname: string;
-  private readonly log: (message: string) => void;
-  private readonly now: () => number;
 
   constructor(
-    api: SpotifyApi,
-    auth: TokenSource,
-    hostname: string,
-    log: (message: string) => void,
-    now: () => number = Date.now,
-  ) {
-    this.api = api;
-    this.auth = auth;
-    this.hostname = hostname;
-    this.log = log;
-    this.now = now;
-  }
+    private readonly api: SpotifyApi,
+    private readonly auth: TokenSource,
+    private readonly hostname: string,
+    private readonly log: (message: string) => void,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   async play(playlistUri: string, { force }: { force: boolean }): Promise<PlayResult> {
     if (!this.auth.isSignedIn()) return failed('signedOut', 'Not signed in to Spotify.');
@@ -121,15 +110,15 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
           break;
         }
         const { data } = await this.api.request('GET', path);
-        const body = (data ?? {}) as { items?: unknown; next?: unknown };
-        for (const item of Array.isArray(body.items) ? body.items : []) {
+        const { items, next } = readPage(data);
+        for (const item of items) {
           const choice = toChoice(item);
           if (choice !== null && !seen.has(choice.uri)) {
             seen.add(choice.uri);
             playlists.push(choice);
           }
         }
-        path = typeof body.next === 'string' ? apiPath(body.next) : null;
+        path = next;
       }
     } catch (error) {
       const failure = this.toFailure(error);
@@ -162,13 +151,13 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
           path = base;
           ({ data } = await this.api.request('GET', path));
         }
-        const body = (data ?? {}) as { items?: unknown; next?: unknown };
-        for (const entry of Array.isArray(body.items) ? body.items : []) {
+        const { items, next } = readPage(data);
+        for (const entry of items) {
           const e = entry as { item?: { duration_ms?: unknown } | null; track?: { duration_ms?: unknown } | null } | null;
           const ms = e?.item?.duration_ms ?? e?.track?.duration_ms;
           if (typeof ms === 'number' && ms > 0) total += ms;
         }
-        path = typeof body.next === 'string' ? apiPath(body.next) : null;
+        path = next;
       }
     } catch (error) {
       this.log(`spotify: playlist length unavailable (${failureOf(error).reason})`);
@@ -245,6 +234,15 @@ export function failureOf(error: unknown): { reason: FailReason; message: string
 
 function failed(reason: FailReason, message: string): Failure {
   return { outcome: 'failed', reason, message };
+}
+
+/** One page of a list: its entries, and the path of the next page or null. */
+function readPage(data: unknown): { items: unknown[]; next: string | null } {
+  const body = (data ?? {}) as { items?: unknown; next?: unknown };
+  return {
+    items: Array.isArray(body.items) ? body.items : [],
+    next: typeof body.next === 'string' ? apiPath(body.next) : null,
+  };
 }
 
 /** One playlist item, or null for a missing (null) entry or one without a usable uri and name. */

@@ -5,7 +5,8 @@ import { QuotaExceededError } from '../../src/main/music/spotify/errors.js';
 import { SpotifyApi } from '../../src/main/music/spotify/spotify-fetch.js';
 import { SpotifyProvider } from '../../src/main/music/spotify/spotify-provider.js';
 import { SpotifyPlayer } from '../../src/main/music/spotify/player.js';
-import { MemoryTokenStore, type Tokens } from '../../src/main/music/spotify/tokens.js';
+import type { Tokens } from '../../src/main/music/spotify/tokens.js';
+import { MemoryTokenStore } from './memory-token-store.js';
 
 // synthetic: a fake Spotify (no network). Response shapes follow Spike B's real outputs.
 const FOCUS = 'spotify:playlist:focus1';

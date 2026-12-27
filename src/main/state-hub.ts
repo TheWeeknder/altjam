@@ -10,11 +10,12 @@ export type StateHubOutputs = {
 /** Keeps the tray status, and pushes the app state to the settings window after each change. */
 export class StateHub {
   private status: string;
-  private readonly out: StateHubOutputs;
 
-  constructor(initialStatus: string, out: StateHubOutputs) {
+  constructor(
+    initialStatus: string,
+    private readonly out: StateHubOutputs,
+  ) {
     this.status = initialStatus;
-    this.out = out;
   }
 
   setStatus(text: string): void {

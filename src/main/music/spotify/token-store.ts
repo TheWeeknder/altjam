@@ -17,15 +17,11 @@ export interface SecretBox {
  * Decrypted once at startup (open()), then kept in memory so load() can stay synchronous.
  */
 export class SafeStorageTokenStore implements TokenStore {
-  private readonly file: string;
-  private readonly box: SecretBox;
-  private tokens: Tokens | null;
-
-  private constructor(file: string, box: SecretBox, tokens: Tokens | null) {
-    this.file = file;
-    this.box = box;
-    this.tokens = tokens;
-  }
+  private constructor(
+    private readonly file: string,
+    private readonly box: SecretBox,
+    private tokens: Tokens | null,
+  ) {}
 
   /** Reads and decrypts the file, if any. Unreadable tokens count as signed out. */
   static async open(file: string, box: SecretBox): Promise<SafeStorageTokenStore> {

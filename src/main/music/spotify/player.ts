@@ -22,13 +22,10 @@ const CONTROL: Record<PlayerAction, ['PUT' | 'POST', string]> = {
 
 /** Spotify's player endpoints, through the same SpotifyApi as playback (refresh, 429, errors). */
 export class SpotifyPlayer implements PlayerSource {
-  private readonly api: SpotifyApi;
-  private readonly auth: TokenSource;
-
-  constructor(api: SpotifyApi, auth: TokenSource) {
-    this.api = api;
-    this.auth = auth;
-  }
+  constructor(
+    private readonly api: SpotifyApi,
+    private readonly auth: TokenSource,
+  ) {}
 
   state(): Promise<PlayerResult<unknown>> {
     return this.call(async () => {

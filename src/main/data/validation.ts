@@ -6,14 +6,13 @@ export type ErrorCode = Exclude<IpcErrorCode, 'internal'>;
 
 /** A user-facing error: `message` is shown as-is in the settings window. */
 export class ValidationError extends Error {
-  readonly code: ErrorCode;
-  readonly field: string | undefined;
-
-  constructor(code: ErrorCode, message: string, field?: string) {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+    readonly field?: string,
+  ) {
     super(message);
     this.name = 'ValidationError';
-    this.code = code;
-    this.field = field;
   }
 }
 

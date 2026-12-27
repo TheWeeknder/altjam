@@ -32,8 +32,11 @@ function command(windowed: boolean): string {
   return `Get-Process | Where-Object { ${filter} } | ForEach-Object { "$($_.ProcessName)\`t$($_.Description)" }`;
 }
 
-/** Runs Windows PowerShell (built in: no dependency). Only when the user asks for the list. */
-function listApps(windowed: boolean): Promise<AppChoice[]> {
+/**
+ * Apps with a main window (D39), or every app in a user session, with their names. Runs Windows
+ * PowerShell (built in: no dependency), only when the user asks for the list.
+ */
+export function listApps(windowed: boolean): Promise<AppChoice[]> {
   return new Promise((resolve, reject) => {
     execFile(
       'powershell.exe',
@@ -45,14 +48,4 @@ function listApps(windowed: boolean): Promise<AppChoice[]> {
       },
     );
   });
-}
-
-/** Apps with a main window (D39), with their names. */
-export function listWindowedApps(): Promise<AppChoice[]> {
-  return listApps(true);
-}
-
-/** Every app in a user session, with their names. */
-export function listRunningApps(): Promise<AppChoice[]> {
-  return listApps(false);
 }

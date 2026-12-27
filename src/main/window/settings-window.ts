@@ -44,18 +44,14 @@ const PLAIN_BACKGROUND = '#111417';
 /** The one settings window: opened from the tray, focused again if it's already open. */
 export class SettingsWindow {
   private window: BrowserWindow | null = null;
-  private readonly distDir: string;
-  private readonly devTools: boolean;
-  private readonly log: (message: string) => void;
-  private readonly onVisible: (visible: boolean) => void;
 
   /** `onVisible`: shown or restored (true), minimized, hidden or closed (false). Now Playing asks Spotify only while true (D43). */
-  constructor(distDir: string, devTools: boolean, log: (message: string) => void, onVisible: (visible: boolean) => void = () => {}) {
-    this.distDir = distDir;
-    this.devTools = devTools;
-    this.log = log;
-    this.onVisible = onVisible;
-  }
+  constructor(
+    private readonly distDir: string,
+    private readonly devTools: boolean,
+    private readonly log: (message: string) => void,
+    private readonly onVisible: (visible: boolean) => void = () => {},
+  ) {}
 
   open(): void {
     if (this.window !== null) {

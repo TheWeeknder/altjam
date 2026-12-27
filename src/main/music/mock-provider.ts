@@ -11,11 +11,8 @@ export const MOCK_PLAYLISTS = [
 export class MockProvider implements MusicProvider, PlaylistSource {
   readonly name = 'mock';
   readonly played: string[] = [];
-  private readonly log: (message: string) => void;
 
-  constructor(log: (message: string) => void) {
-    this.log = log;
-  }
+  constructor(private readonly log: (message: string) => void) {}
 
   async play(playlistUri: string, options: { force: boolean }): Promise<PlayResult> {
     this.played.push(playlistUri);

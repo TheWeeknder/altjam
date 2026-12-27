@@ -11,29 +11,16 @@ export class PlayController {
   private chain: Promise<void> = Promise.resolve();
   private forceNext = false;
   private overridden = false;
-  private readonly provider: MusicProvider;
-  private readonly report: (profileId: string, outcome: PlayOutcome) => void;
-  private readonly onStatus: (text: string) => void;
-  private readonly log: (message: string) => void;
-  private readonly nameOf: (profileId: string) => string;
-  private readonly onPlayed: (profileId: string, result: PlayResult) => void;
 
   constructor(
-    provider: MusicProvider,
-    report: (profileId: string, outcome: PlayOutcome) => void,
-    onStatus: (text: string) => void,
-    log: (message: string) => void,
-    nameOf: (profileId: string) => string = (profileId) => profileId,
+    private readonly provider: MusicProvider,
+    private readonly report: (profileId: string, outcome: PlayOutcome) => void,
+    private readonly onStatus: (text: string) => void,
+    private readonly log: (message: string) => void,
+    private readonly nameOf: (profileId: string) => string = (profileId) => profileId,
     /** After each automatic play (not a test play): the switch notification (D45). */
-    onPlayed: (profileId: string, result: PlayResult) => void = () => {},
-  ) {
-    this.provider = provider;
-    this.report = report;
-    this.onStatus = onStatus;
-    this.log = log;
-    this.nameOf = nameOf;
-    this.onPlayed = onPlayed;
-  }
+    private readonly onPlayed: (profileId: string, result: PlayResult) => void = () => {},
+  ) {}
 
   /** Queue a play effect. The returned promise settles when this play has finished. */
   handle(effect: Effect): Promise<void> {
@@ -68,15 +55,8 @@ export class PlayController {
    * automatic plays. The result goes to the tray and back to the caller, not to the core.
    */
   test(profileId: string, playlistUri: string): Promise<PlayResult> {
-    const run = this.chain.then(async (): Promise<PlayResult> => {
-      let result: PlayResult;
-      try {
-        result = await this.provider.play(playlistUri, { force: true });
-      } catch (error) {
-        result = { outcome: 'failed', reason: 'error', message: String(error) };
-      }
-      const detail = result.outcome === 'failed' ? ` (${result.reason}: ${result.message})` : '';
-      this.log(`test play ${profileId}: ${result.outcome}${detail}`);
+    const run = this.chain.then(async () => {
+      const result = await this.play(playlistUri, true, `test play ${profileId}`);
       this.onStatus(statusFor(this.nameOf(profileId), result));
       return result;
     });
@@ -87,18 +67,24 @@ export class PlayController {
   private async run(effect: Effect): Promise<void> {
     const force = this.forceNext;
     this.forceNext = false;
-    let result: PlayResult;
-    try {
-      result = await this.provider.play(effect.playlistId, { force });
-    } catch (error) {
-      result = { outcome: 'failed', reason: 'error', message: String(error) };
-    }
+    const result = await this.play(effect.playlistId, force, `play ${effect.profileId}`);
     this.overridden = result.outcome === 'overridden';
-    const detail = result.outcome === 'failed' ? ` (${result.reason}: ${result.message})` : '';
-    this.log(`play ${effect.profileId}: ${result.outcome}${detail}`);
     this.report(effect.profileId, result.outcome);
     this.onStatus(statusFor(this.nameOf(effect.profileId), result));
     this.onPlayed(effect.profileId, result);
+  }
+
+  /** Never throws: a provider that does counts as failed. Logs one line, starting with `label`. */
+  private async play(playlistUri: string, force: boolean, label: string): Promise<PlayResult> {
+    let result: PlayResult;
+    try {
+      result = await this.provider.play(playlistUri, { force });
+    } catch (error) {
+      result = { outcome: 'failed', reason: 'error', message: String(error) };
+    }
+    const detail = result.outcome === 'failed' ? ` (${result.reason}: ${result.message})` : '';
+    this.log(`${label}: ${result.outcome}${detail}`);
+    return result;
   }
 }
 

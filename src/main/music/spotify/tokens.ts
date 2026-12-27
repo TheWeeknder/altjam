@@ -12,24 +12,3 @@ export interface TokenStore {
   save(tokens: Tokens): Promise<void>;
   clear(): Promise<void>;
 }
-
-/** In-memory store, for tests. */
-export class MemoryTokenStore implements TokenStore {
-  private tokens: Tokens | null;
-
-  constructor(tokens: Tokens | null = null) {
-    this.tokens = tokens;
-  }
-
-  load(): Tokens | null {
-    return this.tokens;
-  }
-
-  async save(tokens: Tokens): Promise<void> {
-    this.tokens = tokens;
-  }
-
-  async clear(): Promise<void> {
-    this.tokens = null;
-  }
-}

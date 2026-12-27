@@ -5,11 +5,7 @@ const KEY = 'windowGlass';
 
 /** "Window glass" (D47): Balanced unless the user picked another level; kept in the meta table. */
 export class GlassSetting {
-  private readonly meta: MetaRepository;
-
-  constructor(meta: MetaRepository) {
-    this.meta = meta;
-  }
+  constructor(private readonly meta: MetaRepository) {}
 
   get(): GlassLevel {
     const saved = this.meta.get(KEY);

@@ -5,6 +5,8 @@
  * and are never written to disk or logged.
  */
 
+import { limiter } from './limit.js';
+
 const MAX_BYTES = 512 * 1024;
 const MAX_AT_ONCE = 4;
 const TIMEOUT_MS = 10_000;
@@ -50,15 +52,12 @@ export class Covers {
   private urls = new Map<string, string>();
   private cache = new Map<string, Promise<string | null>>();
   private art: { url: string; result: Promise<string | null> } | null = null;
-  private running = 0;
-  private readonly waiting: (() => void)[] = [];
-  private readonly fetch: typeof fetch;
-  private readonly timeoutMs: number;
+  private readonly limited = limiter(MAX_AT_ONCE);
 
-  constructor(fetchFn: typeof fetch, timeoutMs = TIMEOUT_MS) {
-    this.fetch = fetchFn;
-    this.timeoutMs = timeoutMs;
-  }
+  constructor(
+    private readonly fetch: typeof globalThis.fetch,
+    private readonly timeoutMs = TIMEOUT_MS,
+  ) {}
 
   /** After each playlist list: the new URLs replace the old ones, and the cache is emptied. */
   remember(playlists: readonly { uri: string; cover: string | null }[]): void {
@@ -98,18 +97,6 @@ export class Covers {
     if (!IMAGE_TYPES.has(type)) return null;
     const bytes = await readCapped(response, MAX_BYTES);
     return bytes === null ? null : `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
-  }
-
-  /** Runs `task` when fewer than MAX_AT_ONCE downloads are going. */
-  private async limited<T>(task: () => Promise<T>): Promise<T> {
-    if (this.running >= MAX_AT_ONCE) await new Promise<void>((resolve) => this.waiting.push(resolve));
-    this.running++;
-    try {
-      return await task();
-    } finally {
-      this.running--;
-      this.waiting.shift()?.();
-    }
   }
 }
 

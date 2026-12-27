@@ -7,15 +7,11 @@ import { checkProcessName, ValidationError } from './validation.js';
 
 /** Timings and the user's ignore list, with readable errors. */
 export class SettingsService {
-  private readonly store: Store;
-  private readonly config: ConfigService;
-  private readonly ownProcess: string;
-
-  constructor(store: Store, config: ConfigService, ownProcess: string) {
-    this.store = store;
-    this.config = config;
-    this.ownProcess = ownProcess;
-  }
+  constructor(
+    private readonly store: Store,
+    private readonly config: ConfigService,
+    private readonly ownProcess: string,
+  ) {}
 
   get(): SettingsRecord {
     return this.store.settings.get();

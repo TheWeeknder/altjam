@@ -8,12 +8,9 @@ export type SqlValue = SQLInputValue;
  * small wrapper, so swapping to another SQLite library later only changes this file.
  */
 export class Db {
-  private readonly db: DatabaseSync;
   private depth = 0; // nested transaction() calls use savepoints
 
-  private constructor(db: DatabaseSync) {
-    this.db = db;
-  }
+  private constructor(private readonly db: DatabaseSync) {}
 
   /**
    * Opens (or creates) the database and brings its schema up to date.
