@@ -61,7 +61,7 @@ export interface SettingsRepository {
   update(patch: Partial<SettingsRecord>): SettingsRecord;
 }
 
-/** Small key/value flags, such as "skeleton.config.json was imported". */
+/** Small key/value settings, such as whether notifications are on. */
 export interface MetaRepository {
   get(key: string): string | null;
   set(key: string, value: string): void;

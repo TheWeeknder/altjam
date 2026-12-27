@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BUILT_IN_FILE, resolveClientId } from '../../src/main/config/client-id.js';
+import { BUILT_IN_FILE, parseClientId, resolveClientId } from '../../src/main/config/client-id.js';
 
 // synthetic IDs
 const REPO_ID = 'repo0000000000000000000000000001';
@@ -21,6 +21,14 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const env = (dir: string, id: string) => writeFileSync(path.join(dir, '.env'), `SPOTIFY_CLIENT_ID=${id}\n`);
 const builtIn = (text: string) => writeFileSync(path.join(where.distDir, BUILT_IN_FILE), text);
+
+describe('parseClientId', () => {
+  it('reads the Client ID from .env text, ignoring the example value', () => {
+    expect(parseClientId('SPOTIFY_CLIENT_ID=abc123\n')).toBe('abc123');
+    expect(parseClientId('SPOTIFY_CLIENT_ID=your-client-id-here\n')).toBeNull();
+    expect(parseClientId('OTHER=1\n')).toBeNull();
+  });
+});
 
 describe('resolveClientId (D36)', () => {
   it("dev: the repo's .env only, never the built-in file", () => {

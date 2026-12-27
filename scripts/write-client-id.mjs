@@ -5,8 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { BUILT_IN_FILE } from '../dist/main/config/client-id.js';
-import { parseClientId } from '../dist/main/config/skeleton-config.js';
+import { BUILT_IN_FILE, parseClientId } from '../dist/main/config/client-id.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const envFile = path.join(root, '.env');

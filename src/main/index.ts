@@ -11,7 +11,6 @@ import { Switcher } from './core/switcher.js';
 import { ConfigService, coreProfileId } from './data/config-service.js';
 import { ProfileService } from './data/profile-service.js';
 import { SettingsService } from './data/settings-service.js';
-import { importSkeletonConfig } from './data/skeleton-import.js';
 import { createSqliteStore } from './data/sqlite-repositories.js';
 import { Db } from './db/database.js';
 import { PaymoWatcher } from './focus/paymo-watcher.js';
@@ -72,7 +71,7 @@ async function main(): Promise<void> {
   // the electron-builder appId. `npm start` has its own (D55): Electron makes an Electron.lnk with the
   // ID in use, and with the installed app's ID, that app's toasts would show Electron's icon and name.
   app.setAppUserModelId(app.isPackaged ? 'dev.playapp.app' : 'dev.playapp.app.dev');
-  // .env and skeleton.config.json: the repo root in dev, the userData folder when packaged.
+  // .env: the repo root in dev, the userData folder when packaged.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
   const distDir = path.join(app.getAppPath(), 'dist');
   const clientId = resolveClientId({ packaged: app.isPackaged, repoDir: app.getAppPath(), dataDir, distDir });
@@ -90,12 +89,6 @@ async function main(): Promise<void> {
   const configService = new ConfigService(store, ownProcess);
   const profiles = new ProfileService(store, configService, ownProcess);
   const settings = new SettingsService(store, configService, ownProcess);
-  const imported = importSkeletonConfig(path.join(settingsDir, 'skeleton.config.json'), {
-    store,
-    config: configService,
-    profiles,
-    log,
-  });
   const config = configService.build();
   log(`profiles: ${config.profiles.length} active`);
 
@@ -135,7 +128,6 @@ async function main(): Promise<void> {
         startup: startup.view(),
         notifications: notifySetting.isOn(),
         glass: glassSetting.get(),
-        importNotice: imported.status === 'failed' ? imported.message : null,
         ownProcess,
         accent: accentColor(systemPreferences.getAccentColor()),
         playingProfileId: profiles.list().find((p) => coreProfileId(p.id) === switcher.currentProfileId())?.id ?? null,

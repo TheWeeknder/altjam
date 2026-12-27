@@ -43,7 +43,6 @@ function render(): void {
     h(
       'div',
       { class: 'content' },
-      app.importNotice === null ? null : h('p', { class: 'notice' }, `Import failed: ${app.importNotice}`),
       state.tab === 'now' ? setupPanel(state) : null,
       page,
     ),

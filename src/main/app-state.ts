@@ -62,7 +62,6 @@ export function buildAppState(input: {
   startup: StartupView;
   notifications: boolean;
   glass: GlassLevel;
-  importNotice: string | null;
   ownProcess: string;
   accent: string | null;
   playingProfileId: number | null;
@@ -82,7 +81,6 @@ export function buildAppState(input: {
     startup: input.startup,
     notifications: input.notifications,
     glass: input.glass,
-    importNotice: input.importNotice,
     accent: input.accent,
     playingProfileId: input.playingProfileId,
   };

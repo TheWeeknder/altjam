@@ -114,7 +114,6 @@ beforeEach(() => {
         startup: { available: true, on: startupOn === true },
         notifications: notify.isOn(),
         glass: glass.get(),
-        importNotice: null,
         ownProcess: 'electron.exe',
         accent: '#0078d4',
         playingProfileId: null,

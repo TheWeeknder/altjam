@@ -54,8 +54,6 @@ export type AppState = {
   notifications: boolean;
   /** How see-through the window is (D47). */
   glass: GlassLevel;
-  /** Set when the one-time skeleton.config.json import failed: the reason, for the user. */
-  importNotice: string | null;
   /** The Windows accent colour as '#rrggbb', or null to use the default blue (D38). */
   accent: string | null;
   /** The profile whose playlist playapp last started, or null (D42: the equalizer and status pill). */
