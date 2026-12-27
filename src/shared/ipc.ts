@@ -1,6 +1,6 @@
 /**
  * The settings window's API: what the preload exposes as `window.playapp`, and what the main
- * process handles. Types only (plus the channel list), shared by main, preload and renderer.
+ * process handles. Types and a few constants, shared by main, preload and renderer.
  * Nothing here can carry a token: views are built from these types, never from auth objects.
  */
 
@@ -163,43 +163,6 @@ export interface IpcApi {
 export type Channel = keyof IpcApi;
 export type Request<C extends Channel> = IpcApi[C]['request'];
 export type Response<C extends Channel> = IpcApi[C]['response'];
-
-/** Every channel, in one list: the main process registers exactly these. */
-export const CHANNELS = [
-  'state:get',
-  'profiles:create',
-  'profiles:rename',
-  'profiles:delete',
-  'profiles:add-app',
-  'profiles:remove-app',
-  'profiles:set-playlist',
-  'settings:update',
-  'ignored:add',
-  'ignored:remove',
-  'apps:recent',
-  'apps:running',
-  'playlists:list',
-  'playlists:cover',
-  'playlists:length',
-  'playlists:open',
-  'nowplaying:get',
-  'nowplaying:open',
-  'player:control',
-  'player:volume',
-  'account:sign-in',
-  'account:sign-out',
-  'playback:test',
-  'hold:start',
-  'hold:stop',
-  'startup:set',
-  'notifications:set',
-  'glass:set',
-] as const satisfies readonly Channel[];
-
-// Compile-time check that CHANNELS lists every channel of IpcApi.
-type Missing = Exclude<Channel, (typeof CHANNELS)[number]>;
-const allChannelsListed: Missing extends never ? true : Missing = true;
-void allChannelsListed;
 
 /** Main -> window push, sent after every change. */
 export const STATE_CHANGED = 'state:changed';

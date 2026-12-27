@@ -23,13 +23,6 @@ function none(input: unknown): undefined {
   return undefined;
 }
 
-/** `{ on: true | false }`, for the startup and notification switches. */
-function onOff(input: unknown): { on: boolean } {
-  const { on } = object(input, ['on']);
-  if (typeof on !== 'boolean') fail('"on" must be true or false.', 'on');
-  return { on };
-}
-
 /** A plain object with exactly the allowed keys (the required ones must be present). */
 function object(input: unknown, required: string[], optional: string[] = []): Record<string, unknown> {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) fail('expected an object.');
@@ -54,73 +47,70 @@ function integer(value: unknown, field: string, min: number, max: number): numbe
   return value;
 }
 
-const PLAYER_ACTIONS: readonly PlayerAction[] = ['previous', 'next', 'pause', 'play'];
 const profileId = (value: unknown) => integer(value, 'profileId', 1, Number.MAX_SAFE_INTEGER);
 const processName = (value: unknown) => string(value, 'processName', PROCESS_NAME_MAX);
 const profileName = (value: unknown) => string(value, 'name', PROFILE_NAME_MAX * 4); // trimmed and limited by the service
 
+/** One of `choices`, and nothing else. */
+function oneOf<T extends string | number>(value: unknown, field: string, choices: readonly T[], or = ''): T {
+  const known = choices.find((choice) => choice === value);
+  if (known === undefined) fail(`"${field}" must be ${choices.join(', ')}${or}.`, field);
+  return known;
+}
+
+// Whole requests that several channels share.
+
+function onOff<K extends string>(key: K): (input: unknown) => Record<K, boolean> {
+  return (input) => {
+    const value = object(input, [key])[key];
+    if (typeof value !== 'boolean') fail(`"${key}" must be true or false.`, key);
+    return { [key]: value } as Record<K, boolean>;
+  };
+}
+
+const playlistUri = (input: unknown) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) });
+const oneProfile = (input: unknown) => ({ profileId: profileId(object(input, ['profileId']).profileId) });
+const oneApp = (input: unknown) => ({ processName: processName(object(input, ['processName']).processName) });
+const profileApp = (input: unknown) => {
+  const o = object(input, ['profileId', 'processName']);
+  return { profileId: profileId(o.profileId), processName: processName(o.processName) };
+};
+
+const PLAYER_ACTIONS: readonly PlayerAction[] = ['previous', 'next', 'pause', 'play'];
+
 type Validators = { [C in Channel]: (input: unknown) => Request<C> };
 
+/** Every channel must be here: the type checks it. */
 export const VALIDATORS: Validators = {
   'state:get': none,
   'apps:recent': none,
-  'apps:running': (input) => {
-    const { all } = object(input, ['all']);
-    if (typeof all !== 'boolean') fail('"all" must be true or false.', 'all');
-    return { all };
-  },
-  'playlists:list': (input) => {
-    const { fresh } = object(input, ['fresh']);
-    if (typeof fresh !== 'boolean') fail('"fresh" must be true or false.', 'fresh');
-    return { fresh };
-  },
-  'playlists:cover': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
-  'playlists:length': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
-  'playlists:open': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
+  'apps:running': onOff('all'),
+  'playlists:list': onOff('fresh'),
+  'playlists:cover': playlistUri,
+  'playlists:length': playlistUri,
+  'playlists:open': playlistUri,
   'nowplaying:get': none,
   'nowplaying:open': none,
-  'player:control': (input) => {
-    const { action } = object(input, ['action']);
-    const known = PLAYER_ACTIONS.find((a) => a === action);
-    if (known === undefined) fail(`"action" must be ${PLAYER_ACTIONS.join(', ')}.`, 'action');
-    return { action: known };
-  },
+  'player:control': (input) => ({ action: oneOf(object(input, ['action']).action, 'action', PLAYER_ACTIONS) }),
   'player:volume': (input) => ({ percent: integer(object(input, ['percent']).percent, 'percent', 0, 100) }),
   'account:sign-in': none,
   'account:sign-out': none,
-  'hold:stop': none,
-  'notifications:set': onOff,
-  'glass:set': (input) => {
-    const { level } = object(input, ['level']);
-    const known = GLASS_LEVELS.find((l) => l === level);
-    if (known === undefined) fail(`"level" must be ${GLASS_LEVELS.join(', ')}.`, 'level');
-    return { level: known };
-  },
-  'startup:set': onOff,
   'hold:start': (input) => {
     const { minutes } = object(input, ['minutes']);
-    if (minutes === null) return { minutes };
-    const preset = HOLD_PRESETS_MIN.find((m) => m === minutes);
-    if (preset === undefined) fail(`"minutes" must be ${HOLD_PRESETS_MIN.join(', ')} or null.`, 'minutes');
-    return { minutes: preset };
+    return { minutes: minutes === null ? null : oneOf(minutes, 'minutes', HOLD_PRESETS_MIN, ' or null') };
   },
-  'profiles:create': (input) => {
-    const o = object(input, ['name']);
-    return { name: profileName(o.name) };
-  },
+  'hold:stop': none,
+  'startup:set': onOff('on'),
+  'notifications:set': onOff('on'),
+  'glass:set': (input) => ({ level: oneOf(object(input, ['level']).level, 'level', GLASS_LEVELS) }),
+  'profiles:create': (input) => ({ name: profileName(object(input, ['name']).name) }),
   'profiles:rename': (input) => {
     const o = object(input, ['profileId', 'name']);
     return { profileId: profileId(o.profileId), name: profileName(o.name) };
   },
-  'profiles:delete': (input) => ({ profileId: profileId(object(input, ['profileId']).profileId) }),
-  'profiles:add-app': (input) => {
-    const o = object(input, ['profileId', 'processName']);
-    return { profileId: profileId(o.profileId), processName: processName(o.processName) };
-  },
-  'profiles:remove-app': (input) => {
-    const o = object(input, ['profileId', 'processName']);
-    return { profileId: profileId(o.profileId), processName: processName(o.processName) };
-  },
+  'profiles:delete': oneProfile,
+  'profiles:add-app': profileApp,
+  'profiles:remove-app': profileApp,
   'profiles:set-playlist': (input) => {
     const o = object(input, ['profileId', 'playlist'], ['name']);
     const name = o.name === undefined || o.name === null ? null : string(o.name, 'name', PLAYLIST_NAME_MAX);
@@ -136,7 +126,10 @@ export const VALIDATORS: Validators = {
     if (o.overrideMin !== undefined) request.overrideMin = integer(o.overrideMin, 'overrideMin', 0, 100_000);
     return request;
   },
-  'ignored:add': (input) => ({ processName: processName(object(input, ['processName']).processName) }),
-  'ignored:remove': (input) => ({ processName: processName(object(input, ['processName']).processName) }),
-  'playback:test': (input) => ({ profileId: profileId(object(input, ['profileId']).profileId) }),
+  'ignored:add': oneApp,
+  'ignored:remove': oneApp,
+  'playback:test': oneProfile,
 };
+
+/** Every channel, in one list: the main process registers exactly these. */
+export const CHANNELS = Object.keys(VALIDATORS) as Channel[];

@@ -22,10 +22,10 @@ import { ValidationError } from '../data/validation.js';
 import type { Covers } from '../music/covers.js';
 import type { PlaylistLengths } from '../music/lengths.js';
 import { QUOTA_MESSAGE, type PlaylistSource, type PlayResult } from '../music/music-provider.js';
-import type { PlayerSource } from '../music/spotify/player.js';
+import type { PlayerResult, PlayerSource } from '../music/spotify/player.js';
 import type { NowPlaying } from '../now-playing.js';
 import { statusFor } from '../play-controller.js';
-import { VALIDATORS } from './validate.js';
+import { CHANNELS, VALIDATORS } from './validate.js';
 
 /** Everything the handlers need, passed in so they can be tested without Electron. */
 export type HandlerDeps = {
@@ -81,6 +81,26 @@ const FAILURE_MESSAGES: Record<FailReason, string> = {
   error: "Spotify didn't answer as expected. Details are in playapp.log.",
 };
 
+type Runs = { [C in Channel]: (request: Request<C>) => Response<C> | Promise<Response<C>> };
+
+/** The channels that change the app state: after each success, `changed` pushes the new one. */
+const CHANGES: ReadonlySet<Channel> = new Set<Channel>([
+  'profiles:create',
+  'profiles:rename',
+  'profiles:delete',
+  'profiles:add-app',
+  'profiles:remove-app',
+  'profiles:set-playlist',
+  'settings:update',
+  'ignored:add',
+  'ignored:remove',
+  'account:sign-in',
+  'account:sign-out',
+  'startup:set',
+  'notifications:set',
+  'glass:set',
+]);
+
 /**
  * One handler per channel. Each validates its input, calls a service, and returns a Result:
  * user-facing errors as their message, anything unexpected as a generic message (and a log line).
@@ -89,16 +109,129 @@ const FAILURE_MESSAGES: Record<FailReason, string> = {
 export function createHandlers(deps: HandlerDeps): Handlers {
   const { profiles, settings } = deps;
 
-  function handler<C extends Channel>(
-    channel: C,
-    fn: (request: Request<C>) => Response<C> | Promise<Response<C>>,
-    changes = false,
-  ): (input: unknown) => Promise<Result<Response<C>>> {
+  /** Apps that can be picked: never the built-in neutral windows or playapp itself. */
+  const pickable = (app: AppChoice) => {
+    const key = appKey(app.processName);
+    return !NEUTRAL_APPS.has(key) && key !== appKey(deps.ownProcess);
+  };
+  const currentSettings = () => settingsView(settings.get(), settings.ignoredApps());
+  const unavailable = (reason: FailReason) => new ValidationError('unavailable', FAILURE_MESSAGES[reason]);
+
+  /** Sends one command to Spotify's player, then asks Now Playing to look again soon. */
+  async function command(send: (player: PlayerSource) => Promise<PlayerResult<null>>, done?: () => void): Promise<null> {
+    if (deps.player === null) throw new ValidationError('unavailable', 'Mock mode has no player to control.');
+    const result = await send(deps.player);
+    if (!result.ok) throw unavailable(result.reason);
+    done?.();
+    deps.nowPlaying.soon();
+    return null;
+  }
+
+  const runs: Runs = {
+    'state:get': () => deps.state(),
+    'profiles:create': ({ name }) => profileView(profiles.create(name)),
+    'profiles:rename': ({ profileId, name }) => profileView(profiles.rename(profileId, name)),
+    'profiles:delete': ({ profileId }) => {
+      profiles.delete(profileId);
+      return null;
+    },
+    'profiles:add-app': ({ profileId, processName }) =>
+      profileView(profiles.addApp(profileId, processName, deps.appName(processName))),
+    'profiles:remove-app': ({ profileId, processName }) => profileView(profiles.removeApp(profileId, processName)),
+    'profiles:set-playlist': ({ profileId, playlist, name }) => profileView(profiles.setPlaylist(profileId, playlist, name)),
+    'settings:update': ({ enterDwellSec, leaveDwellSec, overrideMin }) => {
+      settings.update({
+        ...(enterDwellSec === undefined ? {} : { enterDwellMs: enterDwellSec * 1000 }),
+        ...(leaveDwellSec === undefined ? {} : { leaveDwellMs: leaveDwellSec * 1000 }),
+        ...(overrideMin === undefined ? {} : { manualOverrideMs: overrideMin * 60_000 }),
+      });
+      return currentSettings();
+    },
+    'ignored:add': ({ processName }) => {
+      settings.addIgnored(processName);
+      return currentSettings();
+    },
+    'ignored:remove': ({ processName }) => {
+      settings.removeIgnored(processName);
+      return currentSettings();
+    },
+    'apps:recent': () => deps.recentApps().filter(pickable),
+    'apps:running': async ({ all }) => (await deps.runningApps(all)).filter(pickable),
+    'playlists:list': async ({ fresh }) => {
+      const result = await deps.playlists.listPlaylists(fresh);
+      if (!result.ok) throw unavailable(result.reason);
+      // Refresh the cached names of linked playlists (display only, never logged).
+      if (profiles.refreshPlaylistNames(result.playlists) > 0) deps.changed();
+      if (result.remembered !== true) {
+        // Only for a new list: remembering drops the covers and lengths read so far.
+        deps.covers.remember(result.playlists);
+        deps.lengths.remember(result.playlists.map((p) => p.uri));
+      }
+      // The window gets only whether there's a cover, never its URL.
+      return result.playlists.map(({ uri, name, trackCount, cover }) => ({ uri, name, trackCount, hasCover: cover !== null }));
+    },
+    'playlists:cover': ({ uri }) => deps.covers.dataUrl(uri),
+    'playlists:length': ({ uri }) => deps.lengths.get(uri),
+    'playlists:open': async ({ uri }) => {
+      let spotifyUri: string;
+      try {
+        spotifyUri = normalizePlaylist(uri); // only ever spotify:playlist:<22-character id>
+      } catch {
+        throw new ValidationError('invalid', 'Invalid request: "uri" is not a Spotify playlist.', 'uri');
+      }
+      await deps.openInSpotify(spotifyUri);
+      return null;
+    },
+    'nowplaying:get': () => deps.nowPlaying.current(),
+    'nowplaying:open': async () => {
+      const view = deps.nowPlaying.current();
+      // Only the song in the last view, whose URI was checked when it was read.
+      if (view.kind !== 'track' || view.trackUri === null) {
+        throw new ValidationError('unavailable', 'No Spotify song is playing.');
+      }
+      await deps.openInSpotify(view.trackUri);
+      return null;
+    },
+    'player:control': ({ action }) =>
+      command(
+        (player) => player.control(action),
+        () => {
+          if (action === 'play') deps.playPressed();
+        },
+      ),
+    'player:volume': ({ percent }) => command((player) => player.setVolume(percent)),
+    'account:sign-in': async () => {
+      await deps.signIn();
+      return deps.account();
+    },
+    'account:sign-out': async () => {
+      const { status } = deps.account();
+      if (status === 'mock') throw new ValidationError('unavailable', 'Mock mode has no Spotify account to sign out of.');
+      if (status === 'signingIn') throw new ValidationError('conflict', 'Finish signing in in the browser first.');
+      await deps.signOut();
+      return deps.account();
+    },
+    'hold:start': ({ minutes }) => deps.holdStart(minutes),
+    'hold:stop': () => deps.holdStop(),
+    'startup:set': ({ on }) => deps.setStartup(on),
+    'notifications:set': ({ on }) => deps.setNotifications(on),
+    'glass:set': ({ level }) => deps.setGlass(level),
+    'playback:test': async ({ profileId }) => {
+      const profile = profiles.list().find((p) => p.id === profileId);
+      if (profile === undefined) throw new ValidationError('notFound', 'That profile no longer exists.');
+      if (profile.playlist === null) {
+        throw new ValidationError('invalid', 'Pick a playlist for this profile first.', 'playlist');
+      }
+      const result = await deps.testPlayback(coreProfileId(profile.id), profile.playlist.uri);
+      return { status: statusFor(profile.name, result) };
+    },
+  };
+
+  function handler<C extends Channel>(channel: C): (input: unknown) => Promise<Result<Response<C>>> {
     return async (input) => {
       try {
-        const request = VALIDATORS[channel](input) as Request<C>;
-        const value = await fn(request);
-        if (changes) deps.changed();
+        const value = await runs[channel](VALIDATORS[channel](input));
+        if (CHANGES.has(channel)) deps.changed();
         return { ok: true, value };
       } catch (error) {
         if (error instanceof ValidationError) {
@@ -113,156 +246,5 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     };
   }
 
-  /** Apps that can be picked: never the built-in neutral windows or playapp itself. */
-  const pickable = (app: string) => !NEUTRAL_APPS.has(appKey(app)) && appKey(app) !== appKey(deps.ownProcess);
-  const currentSettings = () => settingsView(settings.get(), settings.ignoredApps());
-  const unavailable = (reason: FailReason) => new ValidationError('unavailable', FAILURE_MESSAGES[reason]);
-
-  return {
-    'state:get': handler('state:get', () => deps.state()),
-    'profiles:create': handler('profiles:create', ({ name }) => profileView(profiles.create(name)), true),
-    'profiles:rename': handler(
-      'profiles:rename',
-      ({ profileId, name }) => profileView(profiles.rename(profileId, name)),
-      true,
-    ),
-    'profiles:delete': handler(
-      'profiles:delete',
-      ({ profileId }) => {
-        profiles.delete(profileId);
-        return null;
-      },
-      true,
-    ),
-    'profiles:add-app': handler(
-      'profiles:add-app',
-      ({ profileId, processName }) => profileView(profiles.addApp(profileId, processName, deps.appName(processName))),
-      true,
-    ),
-    'profiles:remove-app': handler(
-      'profiles:remove-app',
-      ({ profileId, processName }) => profileView(profiles.removeApp(profileId, processName)),
-      true,
-    ),
-    'profiles:set-playlist': handler(
-      'profiles:set-playlist',
-      ({ profileId, playlist, name }) => profileView(profiles.setPlaylist(profileId, playlist, name)),
-      true,
-    ),
-    'settings:update': handler(
-      'settings:update',
-      (request) => {
-        settings.update({
-          ...(request.enterDwellSec === undefined ? {} : { enterDwellMs: request.enterDwellSec * 1000 }),
-          ...(request.leaveDwellSec === undefined ? {} : { leaveDwellMs: request.leaveDwellSec * 1000 }),
-          ...(request.overrideMin === undefined ? {} : { manualOverrideMs: request.overrideMin * 60_000 }),
-        });
-        return currentSettings();
-      },
-      true,
-    ),
-    'ignored:add': handler(
-      'ignored:add',
-      ({ processName }) => {
-        settings.addIgnored(processName);
-        return currentSettings();
-      },
-      true,
-    ),
-    'ignored:remove': handler(
-      'ignored:remove',
-      ({ processName }) => {
-        settings.removeIgnored(processName);
-        return currentSettings();
-      },
-      true,
-    ),
-    'apps:recent': handler('apps:recent', () => deps.recentApps().filter((a) => pickable(a.processName))),
-    'apps:running': handler('apps:running', async ({ all }) =>
-      (await deps.runningApps(all)).filter((a) => pickable(a.processName)),
-    ),
-    'playlists:list': handler('playlists:list', async ({ fresh }) => {
-      const result = await deps.playlists.listPlaylists(fresh);
-      if (!result.ok) throw unavailable(result.reason);
-      // Refresh the cached names of linked playlists (display only, never logged).
-      if (profiles.refreshPlaylistNames(result.playlists) > 0) deps.changed();
-      if (result.remembered !== true) {
-        // Only for a new list: remembering drops the covers and lengths read so far.
-        deps.covers.remember(result.playlists);
-        deps.lengths.remember(result.playlists.map((p) => p.uri));
-      }
-      // The window gets only whether there's a cover, never its URL.
-      return result.playlists.map(({ uri, name, trackCount, cover }) => ({ uri, name, trackCount, hasCover: cover !== null }));
-    }),
-    'playlists:cover': handler('playlists:cover', ({ uri }) => deps.covers.dataUrl(uri)),
-    'playlists:length': handler('playlists:length', ({ uri }) => deps.lengths.get(uri)),
-    'playlists:open': handler('playlists:open', async ({ uri }) => {
-      let spotifyUri: string;
-      try {
-        spotifyUri = normalizePlaylist(uri); // only ever spotify:playlist:<22-character id>
-      } catch {
-        throw new ValidationError('invalid', 'Invalid request: "uri" is not a Spotify playlist.', 'uri');
-      }
-      await deps.openInSpotify(spotifyUri);
-      return null;
-    }),
-    'nowplaying:get': handler('nowplaying:get', () => deps.nowPlaying.current()),
-    'nowplaying:open': handler('nowplaying:open', async () => {
-      const view = deps.nowPlaying.current();
-      // Only the song in the last view, whose URI was checked when it was read.
-      if (view.kind !== 'track' || view.trackUri === null) {
-        throw new ValidationError('unavailable', 'No Spotify song is playing.');
-      }
-      await deps.openInSpotify(view.trackUri);
-      return null;
-    }),
-    'player:control': handler('player:control', async ({ action }) => {
-      if (deps.player === null) throw new ValidationError('unavailable', 'Mock mode has no player to control.');
-      const result = await deps.player.control(action);
-      if (!result.ok) throw unavailable(result.reason);
-      if (action === 'play') deps.playPressed();
-      deps.nowPlaying.soon();
-      return null;
-    }),
-    'player:volume': handler('player:volume', async ({ percent }) => {
-      if (deps.player === null) throw new ValidationError('unavailable', 'Mock mode has no player to control.');
-      const result = await deps.player.setVolume(percent);
-      if (!result.ok) throw unavailable(result.reason);
-      deps.nowPlaying.soon();
-      return null;
-    }),
-    'account:sign-in': handler(
-      'account:sign-in',
-      async () => {
-        await deps.signIn();
-        return deps.account();
-      },
-      true,
-    ),
-    'account:sign-out': handler(
-      'account:sign-out',
-      async () => {
-        const { status } = deps.account();
-        if (status === 'mock') throw new ValidationError('unavailable', 'Mock mode has no Spotify account to sign out of.');
-        if (status === 'signingIn') throw new ValidationError('conflict', 'Finish signing in in the browser first.');
-        await deps.signOut();
-        return deps.account();
-      },
-      true,
-    ),
-    'hold:start': handler('hold:start', ({ minutes }) => deps.holdStart(minutes)),
-    'hold:stop': handler('hold:stop', () => deps.holdStop()),
-    'startup:set': handler('startup:set', ({ on }) => deps.setStartup(on), true),
-    'notifications:set': handler('notifications:set', ({ on }) => deps.setNotifications(on), true),
-    'glass:set': handler('glass:set', ({ level }) => deps.setGlass(level), true),
-    'playback:test': handler('playback:test', async ({ profileId }) => {
-      const profile = profiles.list().find((p) => p.id === profileId);
-      if (profile === undefined) throw new ValidationError('notFound', 'That profile no longer exists.');
-      if (profile.playlist === null) {
-        throw new ValidationError('invalid', 'Pick a playlist for this profile first.', 'playlist');
-      }
-      const result = await deps.testPlayback(coreProfileId(profile.id), profile.playlist.uri);
-      return { status: statusFor(profile.name, result) };
-    }),
-  };
+  return Object.fromEntries(CHANNELS.map((channel) => [channel, handler(channel)])) as Handlers;
 }

@@ -6,7 +6,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppState, Channel, NowPlayingView, PlayappApi } from '../shared/ipc.js';
 
-// The same list as CHANNELS in shared/ipc.ts, which can't be required here.
+// Every channel of IpcApi. The main process has its own list (ipc/validate.ts), which can't be required here.
 const CHANNELS = [
   'state:get',
   'profiles:create',

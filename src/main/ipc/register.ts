@@ -1,7 +1,6 @@
 import { ipcMain } from 'electron';
-import { CHANNELS } from '../../shared/ipc.js';
 import type { Handlers } from './handlers.js';
-import { isTrustedSender } from './validate.js';
+import { CHANNELS, isTrustedSender } from './validate.js';
 
 /**
  * Registers one ipcMain handler per channel. A call from anything other than playapp's own

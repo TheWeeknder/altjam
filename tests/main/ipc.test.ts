@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { accountView, buildAppState } from '../../src/main/app-state.js';
 import { RecentApps } from '../../src/main/apps/recent-apps.js';
@@ -7,12 +9,12 @@ import { SettingsService } from '../../src/main/data/settings-service.js';
 import { createSqliteStore } from '../../src/main/data/sqlite-repositories.js';
 import { Db } from '../../src/main/db/database.js';
 import { createHandlers, type HandlerDeps, type Handlers } from '../../src/main/ipc/handlers.js';
-import { isTrustedSender, VALIDATORS } from '../../src/main/ipc/validate.js';
+import { CHANNELS, isTrustedSender, VALIDATORS } from '../../src/main/ipc/validate.js';
 import type { PlaylistSource, PlayResult } from '../../src/main/music/music-provider.js';
 import { ValidationError } from '../../src/main/data/validation.js';
 import { NotifySetting } from '../../src/main/switch-notifier.js';
 import { GlassSetting } from '../../src/main/window/glass.js';
-import { CHANNELS, type NowPlayingView } from '../../src/shared/ipc.js';
+import type { NowPlayingView } from '../../src/shared/ipc.js';
 
 const ID = 'AbCdEfGhIjKlMnOpQrSt12'; // synthetic
 const URI = `spotify:playlist:${ID}`;
@@ -210,8 +212,10 @@ describe('isTrustedSender', () => {
 });
 
 describe('validators', () => {
-  it('has one validator per channel', () => {
-    expect(Object.keys(VALIDATORS).sort()).toEqual([...CHANNELS].sort());
+  it('lists the same channels as the preload, which keeps its own copy', () => {
+    const preload = readFileSync(path.resolve('src/preload/preload.cts'), 'utf8');
+    const list = /const CHANNELS = \[(.*?)\]/s.exec(preload)?.[1] ?? '';
+    expect([...list.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort()).toEqual([...CHANNELS].sort());
   });
 
   it.each([
