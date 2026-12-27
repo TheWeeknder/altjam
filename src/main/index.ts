@@ -1,33 +1,28 @@
-import { hostname } from 'node:os';
 import path from 'node:path';
-import { app, nativeImage, Notification, safeStorage, shell, systemPreferences } from 'electron';
+import { app, nativeImage, Notification, shell, systemPreferences } from 'electron';
 import { accentColor, accountView, buildAppState } from './app-state.js';
 import { AppNames } from './apps/app-names.js';
 import { RecentApps } from './apps/recent-apps.js';
 import { listApps } from './apps/running-apps.js';
 import { resolveWebApps, WebApps, withWebApps } from './apps/web-apps.js';
 import { resolveClientId } from './config/client-id.js';
+import { appKey } from './core/config.js';
 import { Switcher } from './core/switcher.js';
 import { ConfigService, coreProfileId } from './data/config-service.js';
 import { ProfileService } from './data/profile-service.js';
 import { SettingsService } from './data/settings-service.js';
 import { createSqliteStore } from './data/sqlite-repositories.js';
 import { Db } from './db/database.js';
+import { focusTracker } from './focus/focus-tracker.js';
 import { PaymoWatcher } from './focus/paymo-watcher.js';
 import { createHandlers } from './ipc/handlers.js';
 import { registerIpc } from './ipc/register.js';
 import { log, logToFile } from './log.js';
 import { Covers } from './music/covers.js';
 import { PlaylistLengths } from './music/lengths.js';
-import { MockProvider } from './music/mock-provider.js';
-import type { MusicProvider, PlaylistSource } from './music/music-provider.js';
-import { SpotifyAuth } from './music/spotify/auth.js';
-import { SpotifyPlayer, type PlayerSource } from './music/spotify/player.js';
-import { SpotifyApi } from './music/spotify/spotify-fetch.js';
-import { SpotifyProvider } from './music/spotify/spotify-provider.js';
-import { SafeStorageTokenStore } from './music/spotify/token-store.js';
+import { setupMusic } from './music/setup.js';
 import { NowPlaying } from './now-playing.js';
-import { PlayController, statusFor } from './play-controller.js';
+import { PlayController } from './play-controller.js';
 import { realScheduler } from './scheduler.js';
 import { Startup } from './startup.js';
 import { StateHub } from './state-hub.js';
@@ -40,7 +35,6 @@ import { registerAppScheme, serveAppProtocol, SettingsWindow } from './window/se
 
 // Kept at module level so the tray icon isn't garbage-collected.
 let tray: AppTray | undefined;
-let hub: StateHub | undefined;
 // The last notification, so its click still opens playapp after the toast has moved to the notification centre.
 let lastNotice: Notification | undefined;
 
@@ -75,7 +69,7 @@ async function main(): Promise<void> {
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
   const distDir = path.join(app.getAppPath(), 'dist');
   const clientId = resolveClientId({ packaged: app.isPackaged, repoDir: app.getAppPath(), dataDir, distDir });
-  const music = await setupMusic(clientId?.id ?? null, dataDir);
+  const music = await setupMusic(clientId?.id ?? null, dataDir, (text) => stateHub.setStatus(text));
   log(
     `playapp starting (settings from ${settingsDir}, provider: ${music.provider.name}` +
       `${clientId === null ? '' : `, Client ID: ${clientId.source}`})`,
@@ -113,7 +107,9 @@ async function main(): Promise<void> {
   });
   const notifySetting = new NotifySetting(store.meta); // D45, on unless turned off
   const glassSetting = new GlassSetting(store.meta); // D47, Balanced unless changed
-  const stateHub = new StateHub(music.initialStatus, {
+  /** The database profile for one of the core's ids. */
+  const profileFor = (id: string | null) => profiles.list().find((p) => coreProfileId(p.id) === id);
+  const stateHub: StateHub = new StateHub(music.initialStatus, {
     tray: (text) => tray?.setStatus(text),
     window: () => (settingsWindow.isOpen() ? settingsWindow : null),
     build: (trayStatus) =>
@@ -130,10 +126,9 @@ async function main(): Promise<void> {
         glass: glassSetting.get(),
         ownProcess,
         accent: accentColor(systemPreferences.getAccentColor()),
-        playingProfileId: profiles.list().find((p) => coreProfileId(p.id) === switcher.currentProfileId())?.id ?? null,
+        playingProfileId: profileFor(switcher.currentProfileId())?.id ?? null,
       }),
   });
-  hub = stateHub;
   systemPreferences.on('accent-color-changed', () => stateHub.publish());
 
   // "Keep current music" (D31): in memory only, so a restart starts with switching on.
@@ -161,7 +156,6 @@ async function main(): Promise<void> {
     onPauseOver,
   );
   configService.onChange((next) => switcher.updateConfig(next)); // edits take effect live (D23)
-  const profileFor = (profileId: string) => profiles.list().find((p) => coreProfileId(p.id) === profileId);
   const notifier = new SwitchNotifier({
     isOn: () => notifySetting.isOn(),
     pauseMinutes: () => settings.get().manualOverrideMs / 60_000,
@@ -180,40 +174,24 @@ async function main(): Promise<void> {
     },
   );
 
-  // Focus changes drive the core. Only the process name is logged (marked "(ignored)" for neutral
-  // windows or "(desktop)" for the desktop, D48; never with a title), and only when that line changes.
-  // A web app (D56) is logged as its browser: its key holds the website's address. The core gets the
-  // key only if the web app is linked or ignored; otherwise it counts as its browser.
-  const markText = (mark: string | null) => (mark === null ? '' : ` (${mark})`);
+  // Focus changes drive the core.
   const recentApps = new RecentApps();
   const appNames = new AppNames(); // D52, in memory
   const watcher = new PaymoWatcher();
-  let lastApp: string | null | undefined;
-  let lastLine = '';
   const webApps = new WebApps();
-  const isKnown = (key: string) =>
-    [...profiles.list().flatMap((p) => p.apps), ...settings.ignoredApps()].some((a) => a.toLowerCase() === key.toLowerCase());
-  const onFocus = resolveWebApps((browser) => webApps.focused(browser), (reading, webApp) => {
-    const app = webApp ?? reading;
-    const name = app?.processName ?? null;
-    const coreName = webApp !== null && isKnown(webApp.processName) ? webApp.processName : (reading?.processName ?? '');
-    const line =
-      reading === null
-        ? 'focus: (no focused window)'
-        : `focus: ${reading.processName}${webApp === null ? '' : ' (web app)'}${markText(switcher.focusMark(coreName, reading.title))}`;
-    if (line !== lastLine) log(line);
-    lastLine = line;
-    if (app !== null && name !== lastApp) {
-      recentApps.record(app.processName, app.description);
-      appNames.remember(app.processName, app.description);
+  const onFocus = focusTracker({
+    switcher,
+    isKnown: (key) =>
+      [...profiles.list().flatMap((p) => p.apps), ...settings.ignoredApps()].some((a) => appKey(a) === appKey(key)),
+    onApp: ({ processName, description }) => {
+      recentApps.record(processName, description);
+      appNames.remember(processName, description);
       // An app typed in by hand gets its official name the first time it is focused (D52).
-      if (profiles.nameApp(app.processName, app.description)) stateHub.publish();
-    }
-    lastApp = name;
-    if (reading === null) switcher.noFocus();
-    else switcher.focus(coreName, reading.title);
+      if (profiles.nameApp(processName, description)) stateHub.publish();
+    },
+    log,
   });
-  watcher.start(onFocus);
+  watcher.start(resolveWebApps((browser) => webApps.focused(browser), onFocus));
 
   const startHold = (minutes: HoldMinutes, source: string): HoldView => {
     log(`${source}: keep current music`);
@@ -337,81 +315,4 @@ function showNotice(notice: Notice, onClick: () => void): void {
 
 function holdView(hold: Hold | null): HoldView {
   return hold === null ? { on: false } : { on: true, until: hold.until };
-}
-
-type Music = {
-  provider: MusicProvider & PlaylistSource;
-  /** Now Playing and its controls (D43); null in mock mode. */
-  player: PlayerSource | null;
-  /** null in mock mode. Only `isSignedIn` is passed on, never tokens. */
-  auth: { isSignedIn(): boolean } | null;
-  isSigningIn: () => boolean;
-  initialStatus: string;
-  signIn: () => Promise<string>;
-  /** Deletes the saved sign-in (D33). The music playing now keeps playing. */
-  signOut: () => Promise<string>;
-};
-
-/** Spotify when a Client ID is configured in .env; otherwise the mock provider. */
-async function setupMusic(clientId: string | null, dataDir: string): Promise<Music> {
-  if (clientId === null) {
-    return {
-      provider: new MockProvider(log),
-      player: null,
-      auth: null,
-      isSigningIn: () => false,
-      initialStatus: 'Idle (mock: no Spotify config)',
-      signIn: async () => {
-        log('sign in: no .env Client ID, so the mock provider is used.');
-        return 'Idle (mock: no Spotify config)';
-      },
-      signOut: async () => 'Idle (mock: no Spotify config)',
-    };
-  }
-
-  const auth = new SpotifyAuth({
-    clientId,
-    store: await SafeStorageTokenStore.open(path.join(dataDir, 'spotify-tokens.bin'), {
-      isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
-      encrypt: (text) => safeStorage.encryptStringAsync(text),
-      decrypt: (data) => safeStorage.decryptStringAsync(data),
-    }),
-    openUrl: (url) => shell.openExternal(url),
-    fetch,
-    scheduler: realScheduler,
-    log,
-  });
-  const api = new SpotifyApi(auth, fetch, realScheduler, log);
-  const provider = new SpotifyProvider(api, auth, hostname(), log);
-  let signingIn = false;
-
-  return {
-    provider,
-    player: new SpotifyPlayer(api, auth),
-    auth,
-    isSigningIn: () => signingIn,
-    initialStatus: auth.isSignedIn() ? 'Idle' : 'Signed out',
-    signIn: async () => {
-      if (signingIn) return 'Signing in… (finish in the browser)';
-      signingIn = true;
-      hub?.setStatus('Signing in… (finish in the browser)');
-      try {
-        await auth.login();
-        const account = await provider.checkAccount(); // GET /me: catches a non-allowlisted account
-        log(`sign in: ${account.outcome === 'ok' ? 'ok' : statusFor('focus', account)}`);
-        return account.outcome === 'ok' ? 'Idle' : statusFor('focus', account);
-      } catch (error) {
-        log(`sign in failed: ${error instanceof Error ? error.message : String(error)}`);
-        return auth.isSignedIn() ? 'Idle' : 'Signed out';
-      } finally {
-        signingIn = false;
-      }
-    },
-    signOut: async () => {
-      await auth.signOut();
-      provider.signedOut();
-      log('sign out');
-      return 'Signed out';
-    },
-  };
 }
