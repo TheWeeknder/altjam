@@ -69,6 +69,7 @@ export type NowPlayingProblem =
   | 'premiumRequired'
   | 'notAllowlisted'
   | 'notAllowedNow'
+  | 'quotaExceeded'
   | 'spotifyNotOpen'
   | 'error';
 
@@ -131,7 +132,8 @@ export interface IpcApi {
   'apps:recent': { request: undefined; response: AppChoice[] };
   /** all: every process in the session; otherwise only apps with a window (D39). */
   'apps:running': { request: { all: boolean }; response: AppChoice[] };
-  'playlists:list': { request: undefined; response: PlaylistChoiceView[] };
+  /** `fresh`: ask Spotify again (Reload); otherwise the list may be up to an hour old (D59). */
+  'playlists:list': { request: { fresh: boolean }; response: PlaylistChoiceView[] };
   /** The cover of a playlist from the last list, as a data: URL, or null (D41). */
   'playlists:cover': { request: { uri: string }; response: string | null };
   /** A playlist's total length in ms, or null (D44). */

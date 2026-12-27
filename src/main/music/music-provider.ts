@@ -5,7 +5,11 @@ export type FailReason =
   | 'premiumRequired'
   | 'notAllowlisted'
   | 'notAllowedNow'
+  | 'quotaExceeded'
   | 'error';
+
+/** For 'quotaExceeded' (D59), in the window and in notifications. */
+export const QUOTA_MESSAGE = "playapp has reached Spotify's limit for now. It can take a few hours to clear.";
 
 export type PlayResult =
   | { outcome: 'ok' }
@@ -19,12 +23,13 @@ export type PlayResult =
 export type PlaylistChoice = { uri: string; name: string; trackCount: number | null; cover: string | null };
 
 export type PlaylistListResult =
-  | { ok: true; playlists: PlaylistChoice[] }
+  | { ok: true; playlists: PlaylistChoice[]; remembered?: boolean } // remembered: the same list as last time
   | { ok: false; reason: FailReason; message: string };
 
 /** The user's playlists, for the playlist picker. */
 export interface PlaylistSource {
-  listPlaylists(): Promise<PlaylistListResult>;
+  /** The list may be up to an hour old (D59); `fresh` always asks again. */
+  listPlaylists(fresh?: boolean): Promise<PlaylistListResult>;
   /** Total length in ms (D44), or null when unknown. */
   playlistLength(uri: string): Promise<number | null>;
 }

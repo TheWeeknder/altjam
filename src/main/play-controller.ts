@@ -116,6 +116,8 @@ export function statusFor(profileName: string, result: PlayResult): string {
       return 'Account not allowlisted';
     case 'notAllowedNow':
       return 'Not allowed right now';
+    case 'quotaExceeded':
+      return 'Spotify limit reached';
     case 'error':
       return 'Error (see log)';
   }

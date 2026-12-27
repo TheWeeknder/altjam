@@ -303,6 +303,7 @@ const OFF_STATUSES = new Set([
   'Premium required',
   'Account not allowlisted',
   'Not allowed right now',
+  'Spotify limit reached',
   'Error (see log)',
 ]);
 

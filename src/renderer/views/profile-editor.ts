@@ -287,7 +287,7 @@ function pasteForm(ui: Ui, act: Actions): HTMLElement {
   );
 }
 
-/** The picker (D41, D44): rounded rows with the cover, name, song count and length. */
+/** The picker (D41): rounded rows with the cover, name and song count. No lengths: they cost a call or more each (D59). */
 function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   const list = ui.playlists;
   if (list.status === 'idle' || list.status === 'loading') return h('div', { class: 'picker' }, muted('Loading your playlists…'), pasteForm(ui, act));
@@ -316,7 +316,7 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
         value: ui.drafts.playlistQuery,
         oninput: (e) => act.draft('playlistQuery', inputValue(e), true),
       }),
-      h('button', { type: 'button', class: 'ghost', onclick: () => act.loadPlaylists() }, 'Reload'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => act.loadPlaylists(true) }, 'Reload'),
     ),
     shown.length === 0
       ? muted('No playlists match.')
@@ -328,7 +328,7 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
               'li',
               { class: p.uri === profile.playlist?.uri ? 'chosen' : null },
               art(ui.covers[p.uri], 'tile', p.name),
-              h('span', { class: 'grow' }, h('span', { class: 'title' }, p.name), h('span', { class: 'muted' }, playlistDetails(p.trackCount, ui.lengths[p.uri]))),
+              h('span', { class: 'grow' }, h('span', { class: 'title' }, p.name), h('span', { class: 'muted' }, playlistDetails(p.trackCount, null))),
               // Spotify asks that covers link back to the playlist (D41); mock playlists have none.
               isSpotifyPlaylist(p.uri)
                 ? h(

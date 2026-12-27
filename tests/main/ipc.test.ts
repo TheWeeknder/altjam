@@ -39,6 +39,7 @@ let changes: number;
 let logs: string[];
 let tested: [string, string][];
 let playlistResult: Awaited<ReturnType<PlaylistSource['listPlaylists']>>;
+let listAsks: boolean[];
 let signedIn: boolean;
 let signingIn: boolean;
 let mock: boolean;
@@ -76,6 +77,7 @@ beforeEach(() => {
   mock = false;
   signOuts = 0;
   startupOn = false;
+  listAsks = [];
   playlistResult = { ok: true, playlists: [{ uri: URI, name: 'Deep work', trackCount: 3, cover: COVER }] };
   testResult = { outcome: 'ok' };
   holds = [];
@@ -128,7 +130,13 @@ beforeEach(() => {
       ];
     },
     appName: (processName) => (processName.toLowerCase() === 'code.exe' ? 'Visual Studio Code' : null),
-    playlists: { listPlaylists: async () => playlistResult, playlistLength: async () => null },
+    playlists: {
+      listPlaylists: async (fresh) => {
+        listAsks.push(fresh === true);
+        return playlistResult;
+      },
+      playlistLength: async () => null,
+    },
     covers: {
       remember: (playlists) => void remembered.push([...playlists]),
       dataUrl: async (uri) => (uri === URI ? 'data:image/jpeg;base64,AQID' : null),
@@ -231,6 +239,8 @@ describe('validators', () => {
     ['player:control', { action: 'shuffle' }, '"action" must be previous, next, pause, play'],
     ['player:control', {}, '"action" is missing'],
     ['playlists:length', { uri: 7 }, '"uri" must be text'],
+    ['playlists:list', undefined, 'expected an object'],
+    ['playlists:list', { fresh: 'yes' }, '"fresh" must be true or false'],
     ['player:volume', { percent: 101 }, '"percent" must be a whole number from 0 to 100'],
     ['player:volume', { percent: 50.5 }, '"percent" must be a whole number'],
     ['player:volume', { percent: '50' }, '"percent" must be a whole number'],
@@ -319,7 +329,7 @@ describe('handlers', () => {
     const p = await value(handlers['profiles:create']({ name: 'Focus' }));
     await value(handlers['profiles:set-playlist']({ profileId: p.id, playlist: ID, name: 'Old name' }));
     changes = 0;
-    expect(await value(handlers['playlists:list'](undefined))).toEqual([{ uri: URI, name: 'Deep work', trackCount: 3, hasCover: true }]);
+    expect(await value(handlers['playlists:list']({ fresh: false }))).toEqual([{ uri: URI, name: 'Deep work', trackCount: 3, hasCover: true }]);
     expect(remembered).toEqual([[{ uri: URI, name: 'Deep work', trackCount: 3, cover: COVER }]]);
     expect(lengthLists).toEqual([[URI]]);
     expect(await value(handlers['playlists:length']({ uri: URI }))).toBe(123_000);
@@ -328,9 +338,26 @@ describe('handlers', () => {
     expect(state.profiles[0]?.playlist?.name).toBe('Deep work');
   });
 
+  it('passes Reload on, and keeps covers and lengths when the list is a remembered one (D59)', async () => {
+    await value(handlers['playlists:list']({ fresh: true }));
+    playlistResult = { ...playlistResult, remembered: true } as typeof playlistResult;
+    await value(handlers['playlists:list']({ fresh: false }));
+    expect(listAsks).toEqual([true, false]);
+    expect(remembered).toHaveLength(1);
+    expect(lengthLists).toHaveLength(1);
+  });
+
+  it("says so when Spotify's quota is used up (D59)", async () => {
+    playlistResult = { ok: false, reason: 'quotaExceeded', message: 'x' };
+    expect(await handlers['playlists:list']({ fresh: false })).toMatchObject({
+      ok: false,
+      error: { code: 'unavailable', message: expect.stringContaining("Spotify's limit") as string },
+    });
+  });
+
   it('a failed playlist list becomes a readable "unavailable" error', async () => {
     playlistResult = { ok: false, reason: 'signedOut', message: 'Not signed in to Spotify.' };
-    expect(await handlers['playlists:list'](undefined)).toEqual({
+    expect(await handlers['playlists:list']({ fresh: false })).toEqual({
       ok: false,
       error: { code: 'unavailable', message: 'Sign in to Spotify first.' },
     });
@@ -427,6 +454,7 @@ describe('handlers', () => {
       'player:control': { action: 'next' },
       'player:volume': { percent: 40 },
       'playlists:length': { uri: URI },
+      'playlists:list': { fresh: false },
       'playlists:cover': { uri: URI },
       'playlists:open': { uri: URI },
       'profiles:delete': { profileId: p.id },

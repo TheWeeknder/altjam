@@ -44,7 +44,7 @@ export type Ui = {
   playlists: Loadable<PlaylistChoiceView[]>;
   /** Covers as data: URLs by playlist URI, null when none could be loaded (D41). In memory only. */
   covers: Record<string, string | null>;
-  /** Playlist lengths in ms by URI, null when unknown; missing while loading (D44). In memory only. */
+  /** Lengths in ms of the playlists of opened profiles, by URI (D59), null when unknown. In memory only. */
   lengths: Record<string, number | null>;
   /** What Spotify is playing, pushed by the main process (D43). */
   nowPlaying: NowPlayingView;
@@ -77,7 +77,8 @@ export type Actions = {
   showRunningPage(page: number): void;
   /** Opens the playlist picker, loading the list if it isn't there yet. */
   openPicker(): void;
-  loadPlaylists(): void;
+  /** fresh: ask Spotify again; otherwise playapp may still have the list (D59). */
+  loadPlaylists(fresh?: boolean): void;
   /** Without arguments: the pasted link or URI. */
   setPlaylist(choice?: PlaylistChoiceView): void;
   /** "Open Spotify": the playlist in the Spotify app (D41). */

@@ -13,6 +13,7 @@ import {
   NoActiveDeviceError,
   NotAllowlistedError,
   PremiumRequiredError,
+  QuotaExceededError,
   RestrictedError,
 } from './errors.js';
 import { apiPath, type SpotifyApi } from './spotify-fetch.js';
@@ -30,6 +31,8 @@ type Failure = Extract<PlayResult, { outcome: 'failed' }>;
 const MAX_PLAYLIST_PAGES = 40;
 /** A playlist's length reads at most 20 pages of 100 songs (D44). */
 const MAX_LENGTH_PAGES = 20;
+/** How long a playlist list is reused, in memory only (D59). */
+const LIST_MAX_AGE_MS = 60 * 60_000;
 
 /**
  * Plays playlists in the Spotify desktop app through the Web API, following Spike B's rules:
@@ -42,16 +45,25 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
   readonly name = 'spotify';
   private lastStarted: string | null = null; // the playlist playapp last started this session
   private premiumRequired = false; // after PREMIUM_REQUIRED, stop calling until the next sign-in
+  private listed: { at: number; playlists: PlaylistChoice[] } | null = null;
   private readonly api: SpotifyApi;
   private readonly auth: TokenSource;
   private readonly hostname: string;
   private readonly log: (message: string) => void;
+  private readonly now: () => number;
 
-  constructor(api: SpotifyApi, auth: TokenSource, hostname: string, log: (message: string) => void) {
+  constructor(
+    api: SpotifyApi,
+    auth: TokenSource,
+    hostname: string,
+    log: (message: string) => void,
+    now: () => number = Date.now,
+  ) {
     this.api = api;
     this.auth = auth;
     this.hostname = hostname;
     this.log = log;
+    this.now = now;
   }
 
   async play(playlistUri: string, { force }: { force: boolean }): Promise<PlayResult> {
@@ -70,8 +82,9 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
     return result;
   }
 
-  /** After sign-out: forget this session's playlist and Premium result, which belong to that account. */
+  /** After sign-out: forget this session's playlist, list and Premium result, which belong to that account. */
   signedOut(): void {
+    this.listed = null;
     this.lastStarted = null;
     this.premiumRequired = false;
   }
@@ -90,9 +103,13 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
   /**
    * The user's playlists for the picker (Spike B): follows `next` page by page, skips missing or
    * malformed entries and duplicates, and never trusts `total` (deleted playlists count in it).
+   * The last list is reused for an hour, unless `fresh` (D59).
    */
-  async listPlaylists(): Promise<PlaylistListResult> {
+  async listPlaylists(fresh = false): Promise<PlaylistListResult> {
     if (!this.auth.isSignedIn()) return { ok: false, reason: 'signedOut', message: 'Not signed in to Spotify.' };
+    if (!fresh && this.listed !== null && this.now() - this.listed.at < LIST_MAX_AGE_MS) {
+      return { ok: true, playlists: this.listed.playlists, remembered: true };
+    }
     const before = this.api.calls;
     const playlists: PlaylistChoice[] = [];
     const seen = new Set<string>();
@@ -119,6 +136,7 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
       return { ok: false, reason: failure.reason, message: failure.message };
     }
     this.log(`spotify: ${playlists.length} playlist(s) listed, ${this.api.calls - before} API call(s)`);
+    if (this.auth.isSignedIn()) this.listed = { at: this.now(), playlists };
     return { ok: true, playlists };
   }
 
@@ -140,7 +158,7 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
         try {
           ({ data } = await this.api.request('GET', path));
         } catch (error) {
-          if (page > 0 || path !== base + filter) throw error;
+          if (page > 0 || path !== base + filter || error instanceof QuotaExceededError) throw error;
           path = base;
           ({ data } = await this.api.request('GET', path));
         }
@@ -221,6 +239,7 @@ export function failureOf(error: unknown): { reason: FailReason; message: string
   if (error instanceof NotAllowlistedError) return { reason: 'notAllowlisted', message };
   if (error instanceof RestrictedError) return { reason: 'notAllowedNow', message };
   if (error instanceof NoActiveDeviceError) return { reason: 'spotifyNotOpen', message };
+  if (error instanceof QuotaExceededError) return { reason: 'quotaExceeded', message };
   return { reason: 'error', message };
 }
 

@@ -20,7 +20,7 @@ import type { SettingsService } from '../data/settings-service.js';
 import { ValidationError } from '../data/validation.js';
 import type { Covers } from '../music/covers.js';
 import type { PlaylistLengths } from '../music/lengths.js';
-import type { FailReason, PlaylistSource, PlayResult } from '../music/music-provider.js';
+import { QUOTA_MESSAGE, type FailReason, type PlaylistSource, type PlayResult } from '../music/music-provider.js';
 import type { PlayerSource } from '../music/spotify/player.js';
 import type { NowPlaying } from '../now-playing.js';
 import { statusFor } from '../play-controller.js';
@@ -76,6 +76,7 @@ const FAILURE_MESSAGES: Record<FailReason, string> = {
   premiumRequired: 'Playback needs Spotify Premium.',
   notAllowlisted: "This Spotify account isn't allowed to use playapp yet: it must be added to the app in the Spotify developer dashboard.",
   notAllowedNow: "Spotify doesn't allow that right now.",
+  quotaExceeded: QUOTA_MESSAGE,
   error: "Spotify didn't answer as expected. Details are in playapp.log.",
 };
 
@@ -179,13 +180,16 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     'apps:running': handler('apps:running', async ({ all }) =>
       (await deps.runningApps(all)).filter((a) => pickable(a.processName)),
     ),
-    'playlists:list': handler('playlists:list', async () => {
-      const result = await deps.playlists.listPlaylists();
+    'playlists:list': handler('playlists:list', async ({ fresh }) => {
+      const result = await deps.playlists.listPlaylists(fresh);
       if (!result.ok) throw unavailable(result.reason);
       // Refresh the cached names of linked playlists (display only, never logged).
       if (profiles.refreshPlaylistNames(result.playlists) > 0) deps.changed();
-      deps.covers.remember(result.playlists);
-      deps.lengths.remember(result.playlists.map((p) => p.uri));
+      if (result.remembered !== true) {
+        // Only for a new list: remembering drops the covers and lengths read so far.
+        deps.covers.remember(result.playlists);
+        deps.lengths.remember(result.playlists.map((p) => p.uri));
+      }
       // The window gets only whether there's a cover, never its URL.
       return result.playlists.map(({ uri, name, trackCount, cover }) => ({ uri, name, trackCount, hasCover: cover !== null }));
     }),

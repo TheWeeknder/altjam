@@ -11,6 +11,7 @@ const PROBLEMS: Record<Exclude<NowPlayingProblem, 'signedOut'>, [string, string]
   premiumRequired: ['Spotify Premium needed', 'Spotify only lets apps control playback for Premium accounts.'],
   notAllowlisted: ['Account not allowed yet', 'This Spotify account must be added to the app in the Spotify developer dashboard.'],
   notAllowedNow: ["Spotify doesn't allow that right now", 'Try again in a moment.'],
+  quotaExceeded: ["Spotify's limit is reached", 'It can take a few hours to clear. playapp will try again by itself.'],
   spotifyNotOpen: ['Spotify isn’t open', 'Open the Spotify app on this PC, then focus one of your profile’s apps.'],
   error: ["Spotify didn't answer as expected", 'Details are in playapp.log. playapp will try again by itself.'],
 };

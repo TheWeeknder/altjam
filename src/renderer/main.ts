@@ -139,6 +139,7 @@ function receive(app: AppState): void {
   if (status !== lastAccount && (status === 'signedIn' || status === 'mock')) actions.loadPlaylists();
   if (status === 'signedOut' && lastAccount === 'signedIn') clearPlaylists(ui);
   lastAccount = status;
+  loadLength(); // the open profile may have a new playlist
   render();
 }
 
@@ -214,10 +215,7 @@ function renderSoon(): void {
   }, 50);
 }
 
-/**
- * Asks for each cover, then each length; the main process reads at most 4 covers (D41) and
- * 2 lengths (D44) at a time.
- */
+/** Asks for each cover; the main process reads at most 4 at a time (D41). */
 function loadCovers(playlists: PlaylistChoiceView[], round: number): void {
   for (const p of playlists) {
     if (!p.hasCover) continue;
@@ -227,13 +225,19 @@ function loadCovers(playlists: PlaylistChoiceView[], round: number): void {
       renderSoon();
     });
   }
-  for (const p of playlists) {
-    void invoke('playlists:length', { uri: p.uri }).then((result) => {
-      if (ui === null || round !== coverRound) return;
-      ui.lengths[p.uri] = result.ok ? result.value : null;
-      renderSoon();
-    });
-  }
+}
+
+/** The length of the open profile's playlist only (D59). The main process reads each one once. */
+function loadLength(): void {
+  const uri = ui?.app.profiles.find((p) => p.id === selectedId())?.playlist?.uri;
+  if (ui === null || uri === undefined || uri in ui.lengths) return;
+  if (ui.playlists.status !== 'ready' || !ui.playlists.value.some((p) => p.uri === uri)) return;
+  const round = coverRound;
+  void invoke('playlists:length', { uri }).then((result) => {
+    if (ui === null || round !== coverRound) return;
+    ui.lengths[uri] = result.ok ? result.value : null;
+    renderSoon();
+  });
 }
 
 const actions: Actions = {
@@ -248,6 +252,7 @@ const actions: Actions = {
     if (ui === null) return;
     ui.tab = profileId === null ? 'now' : 'profile';
     resetEditor(ui, profileId);
+    loadLength();
     render();
     window.scrollTo(0, 0);
   },
@@ -328,18 +333,20 @@ const actions: Actions = {
     ui.runningPage = page;
     render();
   },
-  loadPlaylists() {
+  loadPlaylists(fresh = false) {
     if (ui) {
       ui.covers = {};
       ui.lengths = {};
     }
     const round = ++coverRound; // covers still coming from an earlier list are dropped
     void load(
-      () => invoke('playlists:list', undefined),
+      () => invoke('playlists:list', { fresh }),
       (value) => {
         if (ui === null) return;
         ui.playlists = value;
-        if (value.status === 'ready') loadCovers(value.value, round);
+        if (value.status !== 'ready') return;
+        loadCovers(value.value, round);
+        loadLength();
       },
     );
   },

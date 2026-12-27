@@ -39,7 +39,7 @@ describe('switchNotice (D45)', () => {
   });
 
   it('explains every kind of failure', () => {
-    for (const reason of ['signedOut', 'spotifyNotOpen', 'premiumRequired', 'notAllowlisted', 'notAllowedNow', 'error'] as const) {
+    for (const reason of ['signedOut', 'spotifyNotOpen', 'premiumRequired', 'notAllowlisted', 'notAllowedNow', 'quotaExceeded', 'error'] as const) {
       const notice = switchNotice({ outcome: 'failed', reason, message: 'x' }, profile, 5);
       expect(notice.title).toBe("The playlist didn't start");
       expect(notice.body.length).toBeGreaterThan(10);

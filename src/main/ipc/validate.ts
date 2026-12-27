@@ -69,7 +69,11 @@ export const VALIDATORS: Validators = {
     if (typeof all !== 'boolean') fail('"all" must be true or false.', 'all');
     return { all };
   },
-  'playlists:list': none,
+  'playlists:list': (input) => {
+    const { fresh } = object(input, ['fresh']);
+    if (typeof fresh !== 'boolean') fail('"fresh" must be true or false.', 'fresh');
+    return { fresh };
+  },
   'playlists:cover': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
   'playlists:length': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),
   'playlists:open': (input) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) }),

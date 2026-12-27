@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Scheduler } from '../../src/main/core/switcher.js';
 import { SpotifyAuth } from '../../src/main/music/spotify/auth.js';
+import { QuotaExceededError } from '../../src/main/music/spotify/errors.js';
 import { SpotifyApi } from '../../src/main/music/spotify/spotify-fetch.js';
 import { SpotifyProvider } from '../../src/main/music/spotify/spotify-provider.js';
 import { SpotifyPlayer } from '../../src/main/music/spotify/player.js';
@@ -257,9 +258,37 @@ describe('SpotifyProvider: auth and rate limits', () => {
     const { provider, waits, api } = setup({
       'GET /me/player': [{ ...error(429, 'Too many requests', 'QUOTA_EXCEEDED'), headers: { 'Retry-After': '7200' } }],
     });
-    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'error' });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'quotaExceeded' });
     expect(waits).toEqual([]);
     expect(api.calls).toBe(1);
+  });
+
+  it('after QUOTA_EXCEEDED, only that endpoint stays quiet until the wait is over (D59)', async () => {
+    let now = 0;
+    const asked: string[] = [];
+    const auth = { isSignedIn: () => true, accessToken: async () => 't', refresh: async () => 't' };
+    const fakeFetch = (async (input: string | URL | Request) => {
+      const path = String(input).replace('https://api.spotify.com/v1', '');
+      asked.push(path);
+      if (now === 0 && path.startsWith('/playlists/')) {
+        return new Response(JSON.stringify({ error: { status: 429, message: 'x', reason: 'QUOTA_EXCEEDED' } }), {
+          status: 429,
+          headers: { 'Retry-After': '7200' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    const api = new SpotifyApi(auth, fakeFetch, { now: () => now, setTimeout: () => 0, clearTimeout: () => {} }, () => {});
+    const [one, two] = ['A', 'B'].map((c) => `/playlists/${c.repeat(22)}/items`) as [string, string];
+
+    await expect(api.request('GET', `${one}?limit=100`)).rejects.toBeInstanceOf(QuotaExceededError);
+    now = 7_199_000;
+    await expect(api.request('GET', two)).rejects.toMatchObject({ retryAfterSeconds: 1 });
+    await api.request('GET', '/me/player');
+    expect(asked).toEqual([`${one}?limit=100`, '/me/player']);
+    now = 7_200_000;
+    await api.request('GET', two);
+    expect(asked).toHaveLength(3);
   });
 });
 
@@ -337,6 +366,25 @@ describe('SpotifyProvider.listPlaylists', () => {
     const { provider, api } = setup({ 'GET /me/playlists?limit=50': replies });
     expect(await provider.listPlaylists()).toMatchObject({ ok: true, playlists: [{ name: 'Same' }] });
     expect(api.calls).toBe(40);
+  });
+
+  it('remembers the list for an hour, unless asked for a fresh one or signed out (D59)', async () => {
+    const page: Reply = { status: 200, body: { items: [pl(A, 'One')], next: null } };
+    const { api, auth } = setup({ 'GET /me/playlists?limit=50': [page, page, page, page] });
+    let now = 0;
+    const provider = new SpotifyProvider(api, auth, 'MYPC', () => {}, () => now);
+    const list = async (fresh?: boolean) => {
+      const result = await provider.listPlaylists(fresh);
+      return [api.calls, result.ok && result.remembered === true];
+    };
+    expect(await list()).toEqual([1, false]);
+    now = 59 * 60_000;
+    expect(await list()).toEqual([1, true]);
+    expect(await list(true)).toEqual([2, false]);
+    now += 60 * 60_000;
+    expect(await list()).toEqual([3, false]);
+    provider.signedOut();
+    expect(await list()).toEqual([4, false]);
   });
 
   it('signed out: fails with 0 API calls', async () => {
@@ -454,6 +502,12 @@ describe('SpotifyProvider.playlistLength (D44)', () => {
     });
     expect(await provider.playlistLength(URI)).toBe(5000);
     expect(requests).toEqual([FIRST, `GET /playlists/${ID}/items?limit=100`]);
+  });
+
+  it('does not ask again without the filter after a quota error (D59)', async () => {
+    const { provider, requests } = setup({ [FIRST]: [error(429, 'Too many requests', 'QUOTA_EXCEEDED')] });
+    expect(await provider.playlistLength(URI)).toBeNull();
+    expect(requests).toEqual([FIRST]);
   });
 
   it('stops after 20 pages, and gives null on a failure or when signed out', async () => {

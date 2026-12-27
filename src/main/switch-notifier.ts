@@ -1,5 +1,5 @@
 import type { MetaRepository } from './data/repositories.js';
-import type { FailReason, PlayResult } from './music/music-provider.js';
+import { QUOTA_MESSAGE, type FailReason, type PlayResult } from './music/music-provider.js';
 
 /** A Windows notification's text. Names are shown, never logged or stored by playapp (D45). */
 export type Notice = { title: string; body: string };
@@ -10,6 +10,7 @@ const PROBLEMS: Record<FailReason, string> = {
   premiumRequired: 'Spotify only lets apps start music for Premium accounts.',
   notAllowlisted: "This Spotify account isn't allowed to use playapp yet.",
   notAllowedNow: "Spotify didn't allow it right now. playapp will try again on your next switch.",
+  quotaExceeded: QUOTA_MESSAGE,
   error: 'Details are in playapp.log.',
 };
 
