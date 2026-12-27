@@ -214,6 +214,12 @@ async function main(): Promise<void> {
     return holdView(switcher.holdState());
   };
 
+  /** From the window or the tray: Now Playing asks again right after it (D61). */
+  const signIn = async (): Promise<void> => {
+    stateHub.setStatus(await music.signIn());
+    nowPlaying.soon(0);
+  };
+
   registerIpc(
     createHandlers({
       profiles,
@@ -241,10 +247,7 @@ async function main(): Promise<void> {
         }
         log('window: play');
       },
-      signIn: async () => {
-        stateHub.setStatus(await music.signIn());
-        nowPlaying.soon(0);
-      },
+      signIn,
       signOut: async () => {
         covers.clear(); // they belong to the account that signed out
         lengths.remember([]);
@@ -281,7 +284,7 @@ async function main(): Promise<void> {
     },
     onSignIn: () => {
       log('tray: sign in');
-      void music.signIn().then((text) => stateHub.setStatus(text));
+      void signIn();
     },
     onHold: (minutes) => void startHold(minutes, 'tray'),
     onResume: () => void letSwitchAgain('tray: resume'),
