@@ -1,3 +1,4 @@
+import { FAIL_STATUS, PAUSED_BY_YOU, PLAYING } from '../shared/status.js';
 import type { Effect, PlayOutcome } from './core/types.js';
 import type { MusicProvider, PlayResult } from './music/music-provider.js';
 
@@ -103,22 +104,6 @@ export class PlayController {
 
 /** The tray's status line for a play result. `profileName` is shown, never logged. */
 export function statusFor(profileName: string, result: PlayResult): string {
-  if (result.outcome === 'ok') return `Playing: ${profileName}`;
-  if (result.outcome === 'overridden') return 'Paused by you';
-  switch (result.reason) {
-    case 'signedOut':
-      return 'Signed out';
-    case 'spotifyNotOpen':
-      return 'Spotify not open';
-    case 'premiumRequired':
-      return 'Premium required';
-    case 'notAllowlisted':
-      return 'Account not allowlisted';
-    case 'notAllowedNow':
-      return 'Not allowed right now';
-    case 'quotaExceeded':
-      return 'Spotify limit reached';
-    case 'error':
-      return 'Error (see log)';
-  }
+  if (result.outcome === 'ok') return `${PLAYING}${profileName}`;
+  return result.outcome === 'overridden' ? PAUSED_BY_YOU : FAIL_STATUS[result.reason];
 }

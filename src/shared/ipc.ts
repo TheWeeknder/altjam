@@ -60,16 +60,18 @@ export type AppState = {
   playingProfileId: number | null;
 };
 
-/** Why Now Playing has nothing to show (D43). */
-export type NowPlayingProblem =
-  | 'mock'
+/** Why Spotify didn't do something. The tray, the window and the notifications each word it their own way. */
+export type FailReason =
   | 'signedOut'
+  | 'spotifyNotOpen'
   | 'premiumRequired'
   | 'notAllowlisted'
   | 'notAllowedNow'
   | 'quotaExceeded'
-  | 'spotifyNotOpen'
   | 'error';
+
+/** Why Now Playing has nothing to show (D43). */
+export type NowPlayingProblem = 'mock' | FailReason;
 
 /**
  * What Spotify is playing (D43), pushed to the window while it's open. Song and artist names are

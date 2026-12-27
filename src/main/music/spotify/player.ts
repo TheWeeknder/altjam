@@ -1,5 +1,4 @@
-import type { PlayerAction } from '../../../shared/ipc.js';
-import type { FailReason } from '../music-provider.js';
+import type { FailReason, PlayerAction } from '../../../shared/ipc.js';
 import type { TokenSource } from './auth.js';
 import type { SpotifyApi } from './spotify-fetch.js';
 import { failureOf } from './spotify-provider.js';

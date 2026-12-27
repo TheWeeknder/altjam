@@ -12,7 +12,9 @@ import type {
   Request,
   SettingsView,
 } from '../shared/ipc.js';
-import { SETTINGS_BOUNDS } from '../shared/limits.js';
+import { rangeText, TIMING_RULES, type TimingRule } from '../shared/limits.js';
+import { plural } from '../shared/plural.js';
+import { FAIL_STATUS, PAUSED_BY_YOU, PLAYING } from '../shared/status.js';
 import { webAppBrowser } from '../shared/web-app.js';
 
 const key = (processName: string) => processName.toLowerCase();
@@ -28,10 +30,6 @@ export function inactiveReason(profile: ProfileView): string | null {
   if (profile.apps.length === 0) return 'Add an app to turn it on.';
   if (profile.playlist === null) return 'Pick a playlist to turn it on.';
   return null;
-}
-
-export function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** The cached name, or the URI when the name isn't known yet. */
@@ -170,54 +168,34 @@ export function selectedAfterChange(profiles: readonly ProfileView[], selectedId
 
 export type SettingKey = 'enterDwellSec' | 'leaveDwellSec' | 'overrideMin';
 
-export type SettingField = {
-  key: SettingKey;
-  label: string;
-  /** The subject of the error message, as the main process words it. */
-  name: string;
-  help: string;
-  unit: 'second' | 'minute';
-  min: number;
-  max: number;
-};
+export type SettingField = TimingRule & { key: SettingKey; label: string; help: string };
 
-const inUnits = (bounds: { min: number; max: number }, unitMs: number) => ({
-  min: bounds.min / unitMs,
-  max: bounds.max / unitMs,
-});
-
-/** The three timings, with bounds in the window's units (D30). */
+/** The three timings, with their bounds (D30). */
 export const SETTING_FIELDS: readonly SettingField[] = [
   {
     key: 'enterDwellSec',
     label: 'Wait before the first playlist',
-    name: 'The wait before the first playlist',
     help: 'How long you stay in a linked app before its playlist starts, when nothing from playapp is playing.',
-    unit: 'second',
-    ...inUnits(SETTINGS_BOUNDS.enterDwellMs, 1000),
+    ...TIMING_RULES.enterDwellMs,
   },
   {
     key: 'leaveDwellSec',
     label: 'Wait before switching playlists',
-    name: 'The wait before switching playlists',
     help: 'How long you stay in an app of another profile before its playlist replaces the current one.',
-    unit: 'second',
-    ...inUnits(SETTINGS_BOUNDS.leaveDwellMs, 1000),
+    ...TIMING_RULES.leaveDwellMs,
   },
   {
     key: 'overrideMin',
     label: 'Pause after you change the music yourself',
-    name: 'The pause after you change the music yourself',
     help: 'How long playapp leaves the music alone after you pick something else in Spotify.',
-    unit: 'minute',
-    ...inUnits(SETTINGS_BOUNDS.manualOverrideMs, 60_000),
+    ...TIMING_RULES.manualOverrideMs,
   },
 ];
 
 /** A typed timing as a whole number within its bounds, or the reason it isn't one. */
 export function parseSetting(raw: string, field: SettingField): { ok: true; value: number } | { ok: false; message: string } {
   const text = raw.trim();
-  const range = `between ${plural(field.min, field.unit)} and ${plural(field.max, field.unit)}`;
+  const range = rangeText(field);
   if (!/^\d{1,7}$/.test(text)) return { ok: false, message: `${field.name} must be a whole number of ${field.unit}s, ${range}.` };
   const value = Number(text);
   if (value < field.min || value > field.max) return { ok: false, message: `${field.name} must be ${range}.` };
@@ -297,19 +275,11 @@ export const OTHER_ACCOUNT_NOTE =
  */
 export type StatusDot = 'playing' | 'running' | 'held' | 'off';
 
-const OFF_STATUSES = new Set([
-  'Signed out',
-  'Spotify not open',
-  'Premium required',
-  'Account not allowlisted',
-  'Not allowed right now',
-  'Spotify limit reached',
-  'Error (see log)',
-]);
+const OFF_STATUSES = new Set(Object.values(FAIL_STATUS));
 
 export function statusDot(app: Pick<AppState, 'trayStatus' | 'hold'>): StatusDot {
-  if (app.hold.on || app.trayStatus === 'Paused by you') return 'held';
-  if (app.trayStatus.startsWith('Playing')) return 'playing';
+  if (app.hold.on || app.trayStatus === PAUSED_BY_YOU) return 'held';
+  if (app.trayStatus.startsWith(PLAYING)) return 'playing';
   if (OFF_STATUSES.has(app.trayStatus)) return 'off';
   return 'running';
 }

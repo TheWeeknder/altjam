@@ -3,15 +3,15 @@ import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import type { AppChoice } from '../../shared/ipc.js';
 import { PROCESS_NAME_MAX } from '../../shared/limits.js';
+import { BROWSERS } from '../../shared/web-app.js';
 import type { FocusReading } from '../focus/focus-watcher.js';
 import { cleanAppName } from './app-names.js';
 
-const BROWSERS: ReadonlySet<string> = new Set(['msedge.exe', 'chrome.exe', 'brave.exe']);
 const ANSWER_MS = 2_000;
 const MAX_STARTS = 3;
 
 export function isBrowser(processName: string): boolean {
-  return BROWSERS.has(processName.toLowerCase());
+  return BROWSERS.includes(processName.toLowerCase());
 }
 
 /**
@@ -112,7 +112,7 @@ while ($null -ne ($question = [Console]::In.ReadLine())) {
     try {
       $id = $window.Split([char]9)
       $exe = [Diagnostics.Process]::GetProcessById($id[0]).ProcessName + '.exe'
-      if (@('${[...BROWSERS].join("','")}') -notcontains $exe) { continue }
+      if (@('${BROWSERS.join("','")}') -notcontains $exe) { continue }
       if (-not $names[$id[1]]) { $names[$id[1]] = [string]$start.ParseName($id[1]).Name }
       $exe + [char]9 + $id[1] + [char]9 + $names[$id[1]]
     } catch { }

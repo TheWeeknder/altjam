@@ -1,7 +1,7 @@
+import type { FailReason } from '../../../shared/ipc.js';
 import { normalizePlaylist } from '../../config/playlist.js';
 import { smallestCover } from '../covers.js';
 import type {
-  FailReason,
   MusicProvider,
   PlaylistChoice,
   PlaylistListResult,

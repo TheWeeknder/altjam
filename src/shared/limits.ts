@@ -1,12 +1,22 @@
-/**
- * Limits shared by the main process (validation) and the settings window (forms).
- * The settings bounds match the CHECK constraints in db/migrations.ts (D30).
- */
-export const SETTINGS_BOUNDS = {
-  enterDwellMs: { min: 3_000, max: 120_000 }, // 3-120 s
-  leaveDwellMs: { min: 5_000, max: 600_000 }, // 5-600 s
-  manualOverrideMs: { min: 60_000, max: 3_600_000 }, // 1-60 min
-} as const;
+/** Limits shared by the main process (validation) and the settings window (forms). */
+import { plural } from './plural.js';
+
+/** A timing's bounds, in its own unit. `name` is the subject of its error messages. */
+export type TimingRule = { name: string; unit: 'second' | 'minute'; min: number; max: number };
+
+/** The bounds match the CHECK constraints in db/migrations.ts (D30). */
+export const TIMING_RULES = {
+  enterDwellMs: { name: 'The wait before the first playlist', unit: 'second', min: 3, max: 120 },
+  leaveDwellMs: { name: 'The wait before switching playlists', unit: 'second', min: 5, max: 600 },
+  manualOverrideMs: { name: 'The pause after you change the music yourself', unit: 'minute', min: 1, max: 60 },
+} as const satisfies Record<string, TimingRule>;
+
+export const UNIT_MS = { second: 1000, minute: 60_000 } as const;
+
+/** "between 3 seconds and 120 seconds". */
+export function rangeText({ min, max, unit }: TimingRule): string {
+  return `between ${plural(min, unit)} and ${plural(max, unit)}`;
+}
 
 export const PROFILE_NAME_MAX = 40;
 export const PLAYLIST_NAME_MAX = 200;

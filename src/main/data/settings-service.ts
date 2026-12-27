@@ -1,21 +1,9 @@
-import { SETTINGS_BOUNDS } from '../../shared/limits.js';
+import { rangeText, TIMING_RULES, UNIT_MS } from '../../shared/limits.js';
 import { appKey } from '../core/config.js';
 import { NEUTRAL_APPS } from '../core/neutral-apps.js';
 import type { ConfigService } from './config-service.js';
 import type { SettingsRecord, Store } from './repositories.js';
 import { checkProcessName, ValidationError } from './validation.js';
-
-const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-const LABELS: Record<keyof SettingsRecord, (ms: number) => string> = {
-  enterDwellMs: (ms) => count(ms / 1000, 'second'),
-  leaveDwellMs: (ms) => count(ms / 1000, 'second'),
-  manualOverrideMs: (ms) => count(ms / 60_000, 'minute'),
-};
-const NAMES: Record<keyof SettingsRecord, string> = {
-  enterDwellMs: 'The wait before the first playlist',
-  leaveDwellMs: 'The wait before switching playlists',
-  manualOverrideMs: 'The pause after you change the music yourself',
-};
 
 /** Timings and the user's ignore list, with readable errors. */
 export class SettingsService {
@@ -40,13 +28,10 @@ export class SettingsService {
   update(patch: Partial<SettingsRecord>): SettingsRecord {
     for (const key of Object.keys(patch) as (keyof SettingsRecord)[]) {
       const value = patch[key];
-      const { min, max } = SETTINGS_BOUNDS[key];
-      if (value === undefined || !Number.isInteger(value) || value < min || value > max) {
-        throw new ValidationError(
-          'invalid',
-          `${NAMES[key]} must be between ${LABELS[key](min)} and ${LABELS[key](max)}.`,
-          key,
-        );
+      const rule = TIMING_RULES[key];
+      const unitMs = UNIT_MS[rule.unit];
+      if (value === undefined || !Number.isInteger(value) || value < rule.min * unitMs || value > rule.max * unitMs) {
+        throw new ValidationError('invalid', `${rule.name} must be ${rangeText(rule)}.`, key);
       }
     }
     return this.config.change(() => this.store.settings.update(patch));

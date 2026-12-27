@@ -4,6 +4,7 @@ import type {
   AppChoice,
   AppState,
   Channel,
+  FailReason,
   GlassLevel,
   Request,
   Response,
@@ -20,7 +21,7 @@ import type { SettingsService } from '../data/settings-service.js';
 import { ValidationError } from '../data/validation.js';
 import type { Covers } from '../music/covers.js';
 import type { PlaylistLengths } from '../music/lengths.js';
-import { QUOTA_MESSAGE, type FailReason, type PlaylistSource, type PlayResult } from '../music/music-provider.js';
+import { QUOTA_MESSAGE, type PlaylistSource, type PlayResult } from '../music/music-provider.js';
 import type { PlayerSource } from '../music/spotify/player.js';
 import type { NowPlaying } from '../now-playing.js';
 import { statusFor } from '../play-controller.js';

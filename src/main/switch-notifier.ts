@@ -1,5 +1,7 @@
+import type { FailReason } from '../shared/ipc.js';
+import { plural } from '../shared/plural.js';
 import type { MetaRepository } from './data/repositories.js';
-import { QUOTA_MESSAGE, type FailReason, type PlayResult } from './music/music-provider.js';
+import { QUOTA_MESSAGE, type PlayResult } from './music/music-provider.js';
 
 /** A Windows notification's text. Names are shown, never logged or stored by playapp (D45). */
 export type Notice = { title: string; body: string };
@@ -21,10 +23,9 @@ export function switchNotice(
   pauseMinutes: number,
 ): Notice {
   if (result.outcome === 'overridden') {
-    const minutes = `${pauseMinutes} minute${pauseMinutes === 1 ? '' : 's'}`;
     return {
       title: 'You paused/changed the music.',
-      body: `playapp will now pause switching for ${minutes}. Click here to resume or extend pause in settings.`,
+      body: `playapp will now pause switching for ${plural(pauseMinutes, 'minute')}. Click here to resume or extend pause in settings.`,
     };
   }
   if (result.outcome === 'failed') return { title: "The playlist didn't start", body: PROBLEMS[result.reason] };

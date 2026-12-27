@@ -1,12 +1,4 @@
-/** Why a play didn't happen. The tray turns this into its status line. */
-export type FailReason =
-  | 'signedOut'
-  | 'spotifyNotOpen'
-  | 'premiumRequired'
-  | 'notAllowlisted'
-  | 'notAllowedNow'
-  | 'quotaExceeded'
-  | 'error';
+import type { FailReason } from '../../shared/ipc.js';
 
 /** For 'quotaExceeded' (D59), in the window and in notifications. */
 export const QUOTA_MESSAGE = "playapp has reached Spotify's limit for now. It can take a few hours to clear.";
