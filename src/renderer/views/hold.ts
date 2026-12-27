@@ -19,27 +19,9 @@ import { errorFor } from './common.js';
  */
 export function holdCard(ui: Ui, act: Actions): HTMLElement {
   const text = holdText(ui.app.hold, clockTime);
-  if (text !== null) {
-    return h(
-      'section',
-      { class: 'hold on', 'aria-label': HOLD_NAME },
-      h('h2', {}, HOLD_NAME),
-      h('p', { role: 'status' }, text),
-      h('button', { type: 'button', class: 'primary', onclick: () => act.releaseHold() }, RELEASE_LABEL),
-      errorFor(ui, 'hold'),
-    );
-  }
-  if (ui.app.pausedUntil !== null) {
-    // "Paused by you" (D50): the same amber card, with a way to switch again now.
-    return h(
-      'section',
-      { class: 'hold on', 'aria-label': PAUSE_NAME },
-      h('h2', {}, PAUSE_NAME),
-      h('p', { role: 'status' }, pauseText(ui.app.pausedUntil, clockTime)),
-      h('button', { type: 'button', class: 'primary', onclick: () => act.releaseHold() }, RESUME_LABEL),
-      errorFor(ui, 'hold'),
-    );
-  }
+  if (text !== null) return onCard(ui, act, HOLD_NAME, text, RELEASE_LABEL);
+  const { pausedUntil } = ui.app;
+  if (pausedUntil !== null) return onCard(ui, act, PAUSE_NAME, pauseText(pausedUntil, clockTime), RESUME_LABEL);
   return h(
     'section',
     { class: 'hold', 'aria-label': HOLD_NAME },
@@ -50,6 +32,18 @@ export function holdCard(ui: Ui, act: Actions): HTMLElement {
       { class: 'chips' },
       HOLD_CHOICES.map((minutes) => h('button', { type: 'button', class: 'chip', onclick: () => act.startHold(minutes) }, holdChoiceLabel(minutes))),
     ),
+    errorFor(ui, 'hold'),
+  );
+}
+
+/** The amber card while playapp isn't switching, with the button that ends it. */
+function onCard(ui: Ui, act: Actions, name: string, text: string, button: string): HTMLElement {
+  return h(
+    'section',
+    { class: 'hold on', 'aria-label': name },
+    h('h2', {}, name),
+    h('p', { role: 'status' }, text),
+    h('button', { type: 'button', class: 'primary', onclick: () => act.releaseHold() }, button),
     errorFor(ui, 'hold'),
   );
 }

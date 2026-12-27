@@ -1,10 +1,8 @@
 import type { NowPlayingProblem, NowPlayingView } from '../../shared/ipc.js';
 import { h } from '../dom.js';
-import { clock, progressAt } from '../model.js';
+import { clock, findPlaylist, progressAt, type Track } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, spotifyLogo } from './common.js';
-
-export type Track = Extract<NowPlayingView, { kind: 'track' }>;
 
 const PROBLEMS: Record<Exclude<NowPlayingProblem, 'signedOut'>, [string, string]> = {
   mock: ['Mock mode', 'Nothing really plays: there is no Spotify Client ID in .env.'],
@@ -48,8 +46,7 @@ function emptyState(ui: Ui, view: Exclude<NowPlayingView, Track>, act: Actions):
 function source(ui: Ui, view: Track): string | null {
   if (view.playlistUri === null) return null;
   const profile = ui.app.profiles.find((p) => p.playlist?.uri === view.playlistUri);
-  const choice = ui.playlists.status === 'ready' ? ui.playlists.value.find((p) => p.uri === view.playlistUri) : undefined;
-  const playlist = profile?.playlist?.name ?? choice?.name ?? null;
+  const playlist = profile?.playlist?.name ?? findPlaylist(ui.playlists, view.playlistUri)?.name ?? null;
   if (playlist === null && profile === undefined) return null;
   return [playlist, profile?.name].filter((part) => part !== null && part !== undefined).join(' · ');
 }

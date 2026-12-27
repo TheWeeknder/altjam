@@ -53,7 +53,73 @@ export type Ui = {
   /** Typed timings, until saved; a missing key shows the current value. */
   settingDrafts: Partial<Record<SettingKey, string>>;
   settingErrors: Partial<Record<SettingKey, string>>;
+  /** While the volume slider is held, nothing is rendered (which would drop the drag). */
+  volumeHeld: boolean;
 };
+
+const emptyDrafts = (): Drafts => ({
+  newName: '',
+  rename: null,
+  appName: '',
+  playlist: '',
+  playlistQuery: '',
+  ignoreName: '',
+});
+
+export function initialUi(app: AppState, nowPlaying: NowPlayingView): Ui {
+  const idle = { status: 'idle' } as const;
+  return {
+    app,
+    tab: 'now',
+    selectedId: null,
+    error: null,
+    drafts: emptyDrafts(),
+    confirmDelete: false,
+    creating: false,
+    pickerOpen: false,
+    appPickerOpen: false,
+    recent: idle,
+    running: idle,
+    runningAll: false,
+    runningPage: 0,
+    playlists: idle,
+    covers: {},
+    lengths: {},
+    nowPlaying,
+    test: idle,
+    settingDrafts: {},
+    settingErrors: {},
+    volumeHeld: false,
+  };
+}
+
+/** Another profile, or none: a fresh editor. A new profile's typed name is kept. */
+export function resetEditor(ui: Ui, selectedId: number | null): void {
+  ui.selectedId = selectedId;
+  ui.drafts = { ...emptyDrafts(), newName: ui.drafts.newName };
+  ui.confirmDelete = false;
+  ui.error = null;
+  closeAppPicker(ui);
+  ui.pickerOpen = false;
+  ui.test = { status: 'idle' };
+}
+
+export function closeAppPicker(ui: Ui): void {
+  ui.appPickerOpen = false;
+  ui.running = { status: 'idle' };
+  ui.runningAll = false;
+  ui.runningPage = 0;
+  ui.drafts.appName = '';
+  if (ui.error?.scope === 'apps') ui.error = null;
+}
+
+/** After sign-out: the playlists, covers and lengths belonged to that account. */
+export function clearPlaylists(ui: Ui): void {
+  ui.playlists = { status: 'idle' };
+  ui.covers = {};
+  ui.lengths = {};
+  ui.pickerOpen = false;
+}
 
 export type Actions = {
   showTab(tab: Ui['tab']): void;

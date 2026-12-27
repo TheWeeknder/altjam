@@ -16,6 +16,10 @@ import { rangeText, TIMING_RULES, type TimingRule } from '../shared/limits.js';
 import { plural } from '../shared/plural.js';
 import { FAIL_STATUS, PAUSED_BY_YOU, PLAYING } from '../shared/status.js';
 import { webAppBrowser } from '../shared/web-app.js';
+import type { Loadable } from './ui.js';
+
+/** A song in Now Playing, playing or paused. */
+export type Track = Extract<NowPlayingView, { kind: 'track' }>;
 
 const key = (processName: string) => processName.toLowerCase();
 
@@ -126,6 +130,11 @@ export function pageOf<T>(items: readonly T[], page: number, size = PAGE_SIZE): 
 export function filterPlaylists(playlists: readonly PlaylistChoiceView[], query: string): PlaylistChoiceView[] {
   const q = query.trim().toLowerCase();
   return q === '' ? [...playlists] : playlists.filter((p) => p.name.toLowerCase().includes(q));
+}
+
+/** The playlist from the loaded list, if it's there: it has the song count, and the name for any playlist. */
+export function findPlaylist(list: Loadable<PlaylistChoiceView[]>, uri: string): PlaylistChoiceView | undefined {
+  return list.status === 'ready' ? list.value.find((p) => p.uri === uri) : undefined;
 }
 
 /** A real Spotify playlist (mock ones have no page to open). */
@@ -284,6 +293,12 @@ export function statusDot(app: Pick<AppState, 'trayStatus' | 'hold'>): StatusDot
   return 'running';
 }
 
+/** Whether music is moving: the tray says Playing and Spotify isn't paused (D42). */
+export function musicMoving(app: Pick<AppState, 'trayStatus' | 'hold'>, nowPlaying: NowPlayingView): boolean {
+  const paused = nowPlaying.kind === 'track' && !nowPlaying.isPlaying;
+  return statusDot(app) === 'playing' && !paused;
+}
+
 /** A profile without a cover shows its first letter on one of 6 colours, always the same for a name. */
 export function monogram(name: string): { letter: string; tone: number } {
   let hash = 0;
@@ -334,6 +349,6 @@ export function averageColour(pixels: ArrayLike<number>): { r: number; g: number
 export function miniPlayerShown(
   tab: 'now' | 'profile' | 'settings',
   view: NowPlayingView,
-): view is Extract<NowPlayingView, { kind: 'track' }> {
+): view is Track {
   return view.kind === 'track' && tab !== 'now';
 }

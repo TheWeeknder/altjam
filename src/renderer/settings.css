@@ -340,19 +340,24 @@ input[type="range"] {
   border-color: color-mix(in oklab, var(--accent) 45%, transparent);
 }
 
+/* One line, cut off with "…". */
+.grow > span,
+.grow > strong,
+.mini-song strong,
+.mini-song span,
+.song h2,
+.song p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A name with a note under it, taking the free space in a row. */
 .grow {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-}
-
-.grow > span,
-.grow > strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .list .title {
@@ -790,20 +795,15 @@ button.new::before {
   object-fit: contain;
 }
 
-.mini-art .placeholder {
+/* A song without a cover, here and on the big page. */
+.mini-art .placeholder,
+.album.placeholder {
   background: linear-gradient(135deg, color-mix(in oklab, var(--tint) 60%, black), rgb(255 255 255 / 0.04));
 }
 
 .mini-song {
   display: grid;
   min-width: 0;
-}
-
-.mini-song strong,
-.mini-song span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mini-song strong {
@@ -1015,19 +1015,8 @@ header.hero {
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
 }
 
-.album.placeholder {
-  background: linear-gradient(135deg, color-mix(in oklab, var(--tint) 60%, black), rgb(255 255 255 / 0.04));
-}
-
 .song {
   width: 100%;
-}
-
-.song h2,
-.song p {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .song h2 {

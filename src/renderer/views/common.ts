@@ -1,6 +1,6 @@
-import { h } from '../dom.js';
+import { type Child, h, inputValue } from '../dom.js';
 import { monogram } from '../model.js';
-import type { Scope, Ui } from '../ui.js';
+import type { Actions, Drafts, Scope, Ui } from '../ui.js';
 
 /** The last error from the main process, if it belongs here. */
 export function errorFor(ui: Ui, scope: Scope): HTMLElement | null {
@@ -11,9 +11,39 @@ export function muted(text: string): HTMLElement {
   return h('p', { class: 'muted' }, text);
 }
 
-/** For spreading an optional element into a list of children. */
-export function nonNull<T>(value: T | null): T[] {
-  return value === null ? [] : [value];
+/** A titled box with one line about what it's for (D42). */
+export function card(title: string, lede: string, ...children: (Child | Child[])[]): HTMLElement {
+  return h('section', { class: 'card' }, h('h2', {}, title), h('p', { class: 'lede' }, lede), ...children);
+}
+
+/** A text field that keeps what's typed in `ui.drafts`; `rerender` for a live filter. */
+export function draftInput(
+  ui: Ui,
+  act: Actions,
+  draft: keyof Drafts,
+  props: Record<string, string | number>,
+  rerender = false,
+): HTMLElement {
+  return h('input', {
+    type: 'text',
+    ...props,
+    value: ui.drafts[draft],
+    oninput: (e) => act.draft(draft, inputValue(e), rerender),
+  });
+}
+
+export function checkboxRow(label: string, checked: boolean, onchange: (on: boolean) => void, disabled = false): HTMLElement {
+  return h(
+    'label',
+    { class: 'row' },
+    h('input', {
+      type: 'checkbox',
+      checked,
+      disabled,
+      onchange: (e) => onchange(e.target instanceof HTMLInputElement && e.target.checked),
+    }),
+    h('span', {}, label),
+  );
 }
 
 /** Three bars that move while music plays and stand still when it's paused (D42). Decoration only. */

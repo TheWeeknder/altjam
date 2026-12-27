@@ -1,6 +1,6 @@
-import type { AppChoice, PlaylistChoiceView, ProfileView } from '../../shared/ipc.js';
+import type { AppChoice, ProfileView } from '../../shared/ipc.js';
 import { PLAYLIST_INPUT_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
-import { h, inputValue, submit } from '../dom.js';
+import { h, submit } from '../dom.js';
 import {
   appCandidates,
   appFile,
@@ -8,16 +8,17 @@ import {
   type Candidate,
   candidateNote,
   filterPlaylists,
+  findPlaylist,
   inactiveReason,
   isSpotifyPlaylist,
+  musicMoving,
   pageOf,
   playlistDetails,
   playlistLabel,
   profileSummary,
 } from '../model.js';
 import type { Actions, Loadable, Ui } from '../ui.js';
-import { art, equalizer, errorFor, muted, spotifyLogo } from './common.js';
-import { musicMoving } from './sidebar.js';
+import { art, card, draftInput, equalizer, errorFor, muted, spotifyLogo } from './common.js';
 
 /** One profile (D42): a header with its cover and status, then cards for its apps and playlist. */
 export function profileEditor(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
@@ -48,9 +49,9 @@ function header(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
             'div',
             { class: 'title-row' },
             h('h1', {}, profile.name),
-            h('span', { class: pillClass }, playing ? equalizer(musicMoving(ui)) : null, pill),
+            h('span', { class: pillClass }, playing ? equalizer(musicMoving(ui.app, ui.nowPlaying)) : null, pill),
           )
-        : renameForm(ui, profile, act),
+        : renameForm(ui, act),
       h('p', { class: 'muted' }, profileSummary(profile)),
       ui.drafts.rename === null
         ? h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', onclick: () => act.showRename(true) }, 'Rename'))
@@ -60,26 +61,19 @@ function header(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   );
 }
 
-function renameForm(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
+function renameForm(ui: Ui, act: Actions): HTMLElement {
   return h(
     'form',
     { class: 'row', onsubmit: submit(() => act.renameProfile()) },
-    h('input', {
-      type: 'text',
+    draftInput(ui, act, 'rename', {
       class: 'title-input',
       'data-key': 'rename',
       'aria-label': 'Profile name',
       maxlength: PROFILE_NAME_MAX,
-      value: ui.drafts.rename ?? profile.name,
-      oninput: (e) => act.draft('rename', inputValue(e)),
     }),
     h('button', { type: 'submit', class: 'primary' }, 'Save'),
     h('button', { type: 'button', class: 'ghost', onclick: () => act.showRename(false) }, 'Cancel'),
   );
-}
-
-function card(title: string, lede: string, ...children: (HTMLElement | HTMLElement[] | null)[]): HTMLElement {
-  return h('section', { class: 'card' }, h('h2', {}, title), h('p', { class: 'lede' }, lede), ...children);
 }
 
 function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
@@ -135,14 +129,11 @@ function appPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
     h(
       'form',
       { class: 'row', onsubmit: submit(() => act.addApp()) },
-      h('input', {
-        type: 'text',
+      draftInput(ui, act, 'appName', {
         'data-key': 'app-name',
         'aria-label': 'Program file name',
         placeholder: 'Or type a program file, such as Code.exe',
         maxlength: PROCESS_NAME_MAX,
-        value: ui.drafts.appName,
-        oninput: (e) => act.draft('appName', inputValue(e)),
       }),
       h('button', { type: 'submit' }, 'Add'),
     ),
@@ -220,14 +211,9 @@ function candidateList(items: Candidate[], act: Actions): HTMLElement {
   );
 }
 
-/** The playlist from the loaded list, for its song count and length, if it's there. */
-function choiceFor(ui: Ui, uri: string): PlaylistChoiceView | undefined {
-  return ui.playlists.status === 'ready' ? ui.playlists.value.find((p) => p.uri === uri) : undefined;
-}
-
 function playlistCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   const current = profile.playlist;
-  const choice = current === null ? undefined : choiceFor(ui, current.uri);
+  const choice = current === null ? undefined : findPlaylist(ui.playlists, current.uri);
   return card(
     'Playlist',
     'What plays when one of this profile’s apps is in front.',
@@ -274,14 +260,11 @@ function pasteForm(ui: Ui, act: Actions): HTMLElement {
   return h(
     'form',
     { class: 'row', onsubmit: submit(() => act.setPlaylist()) },
-    h('input', {
-      type: 'text',
+    draftInput(ui, act, 'playlist', {
       'data-key': 'playlist',
       'aria-label': 'Spotify playlist link or URI',
       placeholder: 'Or paste a Spotify playlist link',
       maxlength: PLAYLIST_INPUT_MAX,
-      value: ui.drafts.playlist,
-      oninput: (e) => act.draft('playlist', inputValue(e)),
     }),
     h('button', { type: 'submit' }, 'Use link'),
   );
@@ -308,14 +291,18 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
       'div',
       { class: 'picker-head' },
       spotifyLogo(),
-      h('input', {
-        type: 'search',
-        'data-key': 'playlist-query',
-        'aria-label': 'Filter playlists',
-        placeholder: `Filter ${list.value.length} playlists`,
-        value: ui.drafts.playlistQuery,
-        oninput: (e) => act.draft('playlistQuery', inputValue(e), true),
-      }),
+      draftInput(
+        ui,
+        act,
+        'playlistQuery',
+        {
+          type: 'search',
+          'data-key': 'playlist-query',
+          'aria-label': 'Filter playlists',
+          placeholder: `Filter ${list.value.length} playlists`,
+        },
+        true,
+      ),
       h('button', { type: 'button', class: 'ghost', onclick: () => act.loadPlaylists(true) }, 'Reload'),
     ),
     shown.length === 0

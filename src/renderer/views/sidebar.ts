@@ -1,23 +1,17 @@
 import { PROFILE_NAME_MAX } from '../../shared/limits.js';
-import { h, inputValue, submit } from '../dom.js';
-import { miniPlayerShown, profileSummary, progressAt, sortProfiles, statusDot } from '../model.js';
+import { h, submit } from '../dom.js';
+import { miniPlayerShown, musicMoving, profileSummary, progressAt, sortProfiles, statusDot, type Track } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
-import { art, equalizer, errorFor, spotifyLogo } from './common.js';
+import { art, draftInput, equalizer, errorFor, spotifyLogo } from './common.js';
 import { holdCard } from './hold.js';
-import { controlRow, type Track } from './now-playing.js';
-
-/** Whether music is moving: the tray says Playing and Spotify isn't paused (D42). */
-export function musicMoving(ui: Ui): boolean {
-  const paused = ui.nowPlaying.kind === 'track' && !ui.nowPlaying.isPlaying;
-  return statusDot(ui.app) === 'playing' && !paused;
-}
+import { controlRow } from './now-playing.js';
 
 /**
  * The sidebar (D42): playapp's name and status, Now playing, the profiles as cards with a
  * New profile button, the Now Playing box (D46), Keep current music, and Settings.
  */
 export function sidebar(ui: Ui, act: Actions): HTMLElement {
-  const moving = musicMoving(ui);
+  const moving = musicMoving(ui.app, ui.nowPlaying);
   return h(
     'aside',
     { class: 'sidebar' },
@@ -100,14 +94,11 @@ function createForm(ui: Ui, act: Actions): HTMLElement {
   return h(
     'form',
     { class: 'create', onsubmit: submit(() => act.createProfile()) },
-    h('input', {
-      type: 'text',
+    draftInput(ui, act, 'newName', {
       'data-key': 'new-name',
       'aria-label': 'New profile name',
       placeholder: 'Name, such as Focus',
       maxlength: PROFILE_NAME_MAX,
-      value: ui.drafts.newName,
-      oninput: (e) => act.draft('newName', inputValue(e)),
     }),
     h(
       'div',

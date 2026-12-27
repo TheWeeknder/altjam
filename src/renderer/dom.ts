@@ -41,6 +41,13 @@ export function patch(root: HTMLElement, ...nodes: Child[]): void {
   }
 }
 
+/** Sets a CSS variable on the page, or removes it. CSSOM, not a style attribute: the CSP allows it. */
+export function setVariable(name: string, value: string | null): void {
+  const { style } = document.documentElement;
+  if (value === null) style.removeProperty(name);
+  else style.setProperty(name, value);
+}
+
 export function inputValue(event: Event): string {
   return event.target instanceof HTMLInputElement ? event.target.value : '';
 }

@@ -3,29 +3,28 @@ import { PROCESS_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
 import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
-import { errorFor, muted, nonNull } from './common.js';
+import { card, checkboxRow, draftInput, errorFor, muted } from './common.js';
 
 /** The Spotify account, start with Windows, notifications, window glass, timings and the ignore list: one card each (D42). */
 export function settingsPage(ui: Ui, act: Actions): HTMLElement {
-  const card = (children: HTMLElement[]) => h('section', { class: 'card' }, ...children);
   return h(
     'section',
     { class: 'page' },
     h('h1', {}, 'Settings'),
-    card(account(ui, act)),
-    card(startup(ui, act)),
-    card(notifications(ui, act)),
-    card(glass(ui, act)),
-    card(timings(ui, act)),
-    card(ignoreList(ui, act)),
+    account(ui, act),
+    startup(ui, act),
+    notifications(ui, act),
+    glass(ui, act),
+    timings(ui, act),
+    ignoreList(ui, act),
   );
 }
 
-function timings(ui: Ui, act: Actions): HTMLElement[] {
+function timings(ui: Ui, act: Actions): HTMLElement {
   const current = ui.app.settings;
-  return [
-    h('h2', {}, 'Timings'),
-    h('p', { class: 'lede' }, 'How long playapp waits before it switches the music.'),
+  return card(
+    'Timings',
+    'How long playapp waits before it switches the music.',
     h(
       'form',
       { class: 'fields', onsubmit: submit(() => act.saveSettings()) },
@@ -56,16 +55,16 @@ function timings(ui: Ui, act: Actions): HTMLElement[] {
       ),
       h('button', { type: 'submit', class: 'primary' }, 'Save timings'),
     ),
-    ...nonNull(errorFor(ui, 'settings')),
-  ];
+    errorFor(ui, 'settings'),
+  );
 }
 
-function ignoreList(ui: Ui, act: Actions): HTMLElement[] {
+function ignoreList(ui: Ui, act: Actions): HTMLElement {
   const { ignoredApps } = ui.app.settings;
   const { builtIn, explorerOverlays, ownProcess } = ui.app.neutral;
-  return [
-    h('h2', {}, 'Ignore list'),
-    h('p', { class: 'lede' }, 'Focusing an ignored app never changes the music, and it never cancels a wait.'),
+  return card(
+    'Ignore list',
+    'Focusing an ignored app never changes the music, and it never cancels a wait.',
     ignoredApps.length === 0
       ? muted('Your ignore list is empty.')
       : h(
@@ -83,18 +82,15 @@ function ignoreList(ui: Ui, act: Actions): HTMLElement[] {
     h(
       'form',
       { class: 'row', onsubmit: submit(() => act.ignoreApp()) },
-      h('input', {
-        type: 'text',
+      draftInput(ui, act, 'ignoreName', {
         'data-key': 'ignore-name',
         'aria-label': 'Program file name to ignore',
         placeholder: 'Program file, such as Discord.exe',
         maxlength: PROCESS_NAME_MAX,
-        value: ui.drafts.ignoreName,
-        oninput: (e) => act.draft('ignoreName', inputValue(e)),
       }),
       h('button', { type: 'submit' }, 'Ignore'),
     ),
-    ...nonNull(errorFor(ui, 'ignored')),
+    errorFor(ui, 'ignored'),
     h('h3', {}, 'Always ignored'),
     muted('Windows shell windows and playapp itself. These are built in and can’t be changed.'),
     h(
@@ -104,35 +100,25 @@ function ignoreList(ui: Ui, act: Actions): HTMLElement[] {
       h('li', {}, h('span', {}, `explorer.exe, only these windows: ${explorerOverlays.join(', ')}`)),
       h('li', {}, h('span', {}, `${ownProcess} (playapp itself)`)),
     ),
-  ];
+  );
 }
 
-function startup(ui: Ui, act: Actions): HTMLElement[] {
+function startup(ui: Ui, act: Actions): HTMLElement {
   const { available, on } = ui.app.startup;
-  return [
-    h('h2', {}, 'Start with Windows'),
-    h('p', { class: 'lede' }, 'So it’s ready before you open your first app.'),
-    h(
-      'label',
-      { class: 'row' },
-      h('input', {
-        type: 'checkbox',
-        checked: on,
-        disabled: !available,
-        onchange: (event: Event) => act.setStartup(event.target instanceof HTMLInputElement && event.target.checked),
-      }),
-      h('span', {}, 'Start playapp when I sign in to Windows'),
-    ),
-    ...(available ? [] : [muted('Only in the packaged app (npm run package).')]),
-    ...nonNull(errorFor(ui, 'startup')),
-  ];
+  return card(
+    'Start with Windows',
+    'So it’s ready before you open your first app.',
+    checkboxRow('Start playapp when I sign in to Windows', on, (value) => act.setStartup(value), !available),
+    available ? null : muted('Only in the packaged app (npm run package).'),
+    errorFor(ui, 'startup'),
+  );
 }
 
-function account(ui: Ui, act: Actions): HTMLElement[] {
+function account(ui: Ui, act: Actions): HTMLElement {
   const view = ui.app.account;
-  return [
-    h('h2', {}, 'Spotify account'),
-    h('p', { class: 'lede' }, 'The account playapp plays your playlists with.'),
+  return card(
+    'Spotify account',
+    'The account playapp plays your playlists with.',
     h(
       'div',
       { class: 'row' },
@@ -140,35 +126,26 @@ function account(ui: Ui, act: Actions): HTMLElement[] {
       canSignIn(view) ? h('button', { type: 'button', class: 'primary', onclick: () => act.signIn() }, 'Sign in to Spotify') : null,
       canSignOut(view) ? h('button', { type: 'button', onclick: () => act.signOut() }, 'Sign out') : null,
     ),
-    ...(view.mode === 'spotify' ? [muted(OTHER_ACCOUNT_NOTE)] : []),
-    ...nonNull(errorFor(ui, 'account')),
-  ];
+    view.mode === 'spotify' ? muted(OTHER_ACCOUNT_NOTE) : null,
+    errorFor(ui, 'account'),
+  );
 }
 
-function notifications(ui: Ui, act: Actions): HTMLElement[] {
-  return [
-    h('h2', {}, 'Notifications'),
-    h('p', { class: 'lede' }, 'playapp can tell you when it changes the music.'),
-    h(
-      'label',
-      { class: 'row' },
-      h('input', {
-        type: 'checkbox',
-        checked: ui.app.notifications,
-        onchange: (event: Event) => act.setNotifications(event.target instanceof HTMLInputElement && event.target.checked),
-      }),
-      h('span', {}, 'Show a notification when playapp switches or pauses'),
-    ),
-    ...nonNull(errorFor(ui, 'notifications')),
-  ];
+function notifications(ui: Ui, act: Actions): HTMLElement {
+  return card(
+    'Notifications',
+    'playapp can tell you when it changes the music.',
+    checkboxRow('Show a notification when playapp switches or pauses', ui.app.notifications, (on) => act.setNotifications(on)),
+    errorFor(ui, 'notifications'),
+  );
 }
 
 const GLASS_NAMES: Record<GlassLevel, string> = { clear: 'Clear', balanced: 'Balanced', solid: 'Solid' };
 
-function glass(ui: Ui, act: Actions): HTMLElement[] {
-  return [
-    h('h2', {}, 'Window glass'),
-    h('p', { class: 'lede' }, 'How much of your desktop shows through playapp. Needs Windows 11 with Transparency effects on.'),
+function glass(ui: Ui, act: Actions): HTMLElement {
+  return card(
+    'Window glass',
+    'How much of your desktop shows through playapp. Needs Windows 11 with Transparency effects on.',
     h(
       'div',
       { class: 'chips', role: 'group', 'aria-label': 'Window glass' },
@@ -180,6 +157,6 @@ function glass(ui: Ui, act: Actions): HTMLElement[] {
         ),
       ),
     ),
-    ...nonNull(errorFor(ui, 'glass')),
-  ];
+    errorFor(ui, 'glass'),
+  );
 }

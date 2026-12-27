@@ -12,6 +12,8 @@ import {
   settingsChange,
   candidateNote,
   filterPlaylists,
+  findPlaylist,
+  musicMoving,
   pageOf,
   inactiveReason,
   isSpotifyPlaylist,
@@ -304,6 +306,38 @@ describe('status dot (D42)', () => {
     for (const status of ['Signed out', 'Spotify not open', 'Premium required', 'Error (see log)']) {
       expect(statusDot({ trayStatus: status, hold: off })).toBe('off');
     }
+  });
+});
+
+describe('music moving (D42)', () => {
+  const app = { trayStatus: 'Playing: Focus', hold: { on: false } as const };
+  it('only while the tray says Playing and Spotify is not paused', () => {
+    expect(musicMoving(app, { kind: 'nothing' })).toBe(true);
+    expect(musicMoving({ ...app, trayStatus: 'Idle' }, { kind: 'nothing' })).toBe(false);
+    const song = {
+      kind: 'track' as const,
+      name: 'A song',
+      artists: [],
+      trackUri: null,
+      playlistUri: null,
+      progressMs: 0,
+      durationMs: 1,
+      readAt: 0,
+      volume: null,
+      can: { previous: true, next: true, pause: true, resume: true },
+      art: null,
+    };
+    expect(musicMoving(app, { ...song, isPlaying: true })).toBe(true);
+    expect(musicMoving(app, { ...song, isPlaying: false })).toBe(false);
+  });
+});
+
+describe('findPlaylist', () => {
+  it('looks only in a loaded list', () => {
+    const choice = { uri: 'mock:a', name: 'A', trackCount: 1, hasCover: false };
+    expect(findPlaylist({ status: 'ready', value: [choice] }, 'mock:a')).toBe(choice);
+    expect(findPlaylist({ status: 'ready', value: [choice] }, 'mock:b')).toBeUndefined();
+    expect(findPlaylist({ status: 'loading' }, 'mock:a')).toBeUndefined();
   });
 });
 
