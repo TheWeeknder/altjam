@@ -12,6 +12,8 @@ playapp is a Windows tray app. You link apps to a playlist once, for example you
 
 - **Profiles:** group the apps you use for one activity and give them a playlist.
 - **No accidental switches:** an app has to stay in front for 5 seconds (adjustable) before the music changes, so a quick Alt-Tab does nothing.
+- **Picks up where you left off:** going back to an app continues its playlist at the same song.
+- **Quiet profiles:** pause the music for calls and videos instead of playing a playlist.
 - **Your choice wins:** if you change the music yourself in Spotify, playapp notices and leaves it alone for a while.
 - **Keep current music:** stop all switching for 30 minutes, 1 hour, 2 hours or until you turn it off.
 - **Player controls:** play, pause, skip and volume, in the same window.

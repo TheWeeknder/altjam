@@ -69,6 +69,10 @@ Click **Choose a playlist**, then **Use** next to the one you want (or paste a S
 
 **Switching.** playapp waits about 5 seconds before it changes the playlist, so a quick click on another app doesn't change the music. Going to the desktop cancels a switch that hasn't happened yet.
 
+**Going back.** When you return to an app, its playlist goes on where you left it, at the same song. After you close Spotify or playapp, it starts from the beginning.
+
+**Calls and videos.** Make a profile for them, such as "Calls", add the apps (for example Teams or Zoom), and tick **Pause the music instead** in its Playlist box. The music pauses while one of those apps is in front, and starts again when you go to an app with a playlist. To use an app with a playlist during the call without starting its music, first choose **Keep current music** → **Until I turn it off**. After the call, click **Let playapp switch again**.
+
 **Playing something else yourself.** If you pause the music or pick something else in Spotify, playapp leaves it alone for 1 minute, and the card at the bottom left turns amber. After that, it plays your app's playlist again. Click **Resume switching** if you don't want to wait, or use **Keep current music** (below) to keep yours for longer. You can also set a longer pause in **Settings**; it counts right away.
 
 ![Switching paused, with Resume switching](images/switching-paused.png)
@@ -98,9 +102,10 @@ The first line of the tray menu (right-click the icon) shows what playapp is doi
 | You see | What to do |
 |---|---|
 | "Account not allowlisted" or "isn't allowed to use playapp yet" | You haven't been added yet, or the email doesn't exactly match your Spotify account. Ask the person who gave you playapp. |
-| "Spotify not open" | Open the Spotify desktop app on this PC. |
+| "Spotify not open" | Open the Spotify desktop app on this PC. If you stay in your app, playapp tries again by itself for about 8 minutes. After that, switch to the app again. |
 | "Premium required" | Starting music needs Spotify Premium. |
 | "Signed out" | Sign in again in **Settings**. Spotify asks about every 6 months. |
+| "Quiet: …" | An app from a profile that pauses the music is in front, or was the last one. Go to an app with a playlist, or press play. |
 | "Paused by you" | You changed the music yourself. Wait 1 minute, or click **Resume switching**. |
 | The music doesn't change | Check the app is in a profile, the profile isn't marked "inactive", and **Keep current music** is off. |
 
