@@ -16,16 +16,17 @@
   --veil: rgb(12 14 16 / 0.35);
   --glow: 45%;
   --glow-low: 20%;
-  --glass: rgb(255 255 255 / 0.05);
-  --glass-2: rgb(255 255 255 / 0.085);
-  --glass-3: rgb(255 255 255 / 0.13);
+  /* Surfaces are translucent greys, not whites (D67): they lift off dark glass, but darken bright
+     glass, so their text stays readable over a white window too. */
+  --glass: rgb(52 54 56 / 0.24);
+  --glass-2: rgb(92 95 98 / 0.3);
+  --glass-3: rgb(112 116 120 / 0.38);
+  --selected: rgb(88 91 94 / 0.36);
+  --row: rgb(64 66 69 / 0.22);
   --hairline: rgb(255 255 255 / 0.09);
   --text: #f3f5f6;
-  /* Text has at least 4.5:1 on every glass level (D67), so surfaces that hold text stay this dark. */
-  --text-2: rgb(236 240 242 / 0.88);
+  --text-2: rgb(240 243 245 / 0.95);
   --text-3: rgb(236 240 242 / 0.7);
-  --selected: rgb(255 255 255 / 0.1);
-  --row: rgb(255 255 255 / 0.04);
   --live: #45d483;
   --live-text: #9df5c1;
   --held: #f2b544;
@@ -220,7 +221,7 @@ button.ghost:hover {
 
 button.danger {
   color: var(--critical);
-  background: rgb(255 60 80 / 0.1);
+  background: rgb(80 20 28 / 0.5);
   border-color: rgb(255 143 153 / 0.45);
 }
 
@@ -347,7 +348,7 @@ label.row {
 }
 
 .list li:hover {
-  background: rgb(255 255 255 / 0.09);
+  background: var(--glass-2);
 }
 
 /* The last item (a button or note) goes right, but only when the row has more than one item. */
@@ -575,7 +576,7 @@ summary {
   flex-direction: column;
   gap: 4px;
   padding: 16px 12px 12px;
-  background: rgb(255 255 255 / 0.025);
+  background: rgb(32 34 36 / 0.2);
   border-right: 1px solid var(--hairline);
 }
 

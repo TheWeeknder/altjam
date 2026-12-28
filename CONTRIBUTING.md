@@ -53,7 +53,7 @@ A few rules keep the project simple:
 
 - **Dependencies:** please ask before you add one.
 - **Database:** never edit a migration that has shipped; add a new one.
-- **The window:** it must work with only the keyboard, every control needs a name for screen readers, and text needs a contrast of at least 4.5:1.
+- **The window:** it must work with only the keyboard, every control needs a name for screen readers, and text needs a contrast of at least 4.5:1 on the default Balanced glass, over a white window too.
 
 ## Keep it private
 
