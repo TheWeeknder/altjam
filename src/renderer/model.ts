@@ -329,6 +329,20 @@ export function progressAt(view: { progressMs: number; durationMs: number; readA
 }
 
 /**
+ * Which elements an update keeps (D66): for each new child's key, the index of the old one it can reuse, or null to add a new element. Old
+ * children are only used in order: a moved element would lose the focus.
+ */
+export function reuse(oldKeys: readonly string[], newKeys: readonly string[]): (number | null)[] {
+  let from = 0;
+  return newKeys.map((key) => {
+    const index = oldKeys.indexOf(key, from);
+    if (index === -1) return null;
+    from = index + 1;
+    return index;
+  });
+}
+
+/**
  * The average colour of an image's RGBA pixels, for the Now Playing background tint (D42). The
  * artwork itself is never changed: only one colour is read from it. Transparent pixels don't count.
  */

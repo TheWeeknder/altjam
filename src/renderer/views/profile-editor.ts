@@ -1,6 +1,6 @@
 import type { AppChoice, ProfileView } from '../../shared/ipc.js';
 import { PLAYLIST_INPUT_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
-import { h, submit } from '../dom.js';
+import { h, onEscape, submit } from '../dom.js';
 import {
   appCandidates,
   appFile,
@@ -19,14 +19,14 @@ import {
   profileSummary,
 } from '../model.js';
 import type { Actions, Loadable, Ui } from '../ui.js';
-import { art, card, checkboxRow, draftInput, equalizer, errorFor, muted, spotifyLogo } from './common.js';
+import { art, card, checkboxRow, draftInput, equalizer, errorFor, muted, pageTitle, spotifyLogo } from './common.js';
 
 /** One profile (D42): a header with its cover and status, then cards for its apps and playlist. */
 export function profileEditor(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   const reason = inactiveReason(profile);
   return h(
     'section',
-    { class: 'page' },
+    { class: 'page', 'data-key': `page-profile-${profile.id}` },
     header(ui, profile, act),
     reason === null ? null : h('p', { class: 'notice' }, `Inactive. ${reason}`),
     appsCard(ui, profile, act),
@@ -50,13 +50,13 @@ function header(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
         ? h(
             'div',
             { class: 'title-row' },
-            h('h1', {}, profile.name),
+            pageTitle(profile.name),
             h('span', { class: pillClass }, playing ? equalizer(musicMoving(ui.app, ui.nowPlaying)) : null, pill),
           )
         : renameForm(ui, act),
       h('p', { class: 'muted' }, profileSummary(profile)),
       ui.drafts.rename === null
-        ? h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', onclick: () => act.showRename(true) }, 'Rename'))
+        ? h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', 'data-key': 'rename-open', onclick: () => act.showRename(true) }, 'Rename'))
         : null,
       errorFor(ui, 'profile'),
     ),
@@ -66,7 +66,7 @@ function header(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
 function renameForm(ui: Ui, act: Actions): HTMLElement {
   return h(
     'form',
-    { class: 'row', onsubmit: submit(() => act.renameProfile()) },
+    { class: 'row', onsubmit: submit(() => act.renameProfile()), onkeydown: onEscape(() => act.showRename(false)) },
     draftInput(ui, act, 'rename', {
       class: 'title-input',
       'data-key': 'rename',
@@ -93,7 +93,7 @@ function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
             const label = appLabel(app, profile.appNames[app]);
             return h(
               'li',
-              { class: 'chip app', title: appFile(app) },
+              { class: 'chip app', 'data-key': app, title: appFile(app) },
               h('span', {}, label),
               h('button', { type: 'button', class: 'remove', 'aria-label': `Remove ${label}`, onclick: () => act.removeApp(app) }, '×'),
             );
@@ -123,7 +123,7 @@ function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
 function appPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   return h(
     'div',
-    { class: 'picker' },
+    { class: 'picker', onkeydown: onEscape(() => act.showAppPicker(false)) },
     h('h3', {}, 'Recently focused'),
     candidates(ui, profile, ui.recent, act, 'None yet. Switch to the app you want, then open this list again.'),
     h('h3', {}, 'Running now'),
@@ -198,17 +198,18 @@ function candidateList(items: Candidate[], act: Actions): HTMLElement {
     { class: 'list' },
     items.map((item) => {
       const note = candidateNote(item.state);
+      const label = appLabel(item.processName, item.description);
       return h(
         'li',
-        {},
+        { 'data-key': item.processName },
         h(
           'span',
           { class: 'grow' },
-          h('span', { class: 'title' }, appLabel(item.processName, item.description)),
+          h('span', { class: 'title' }, label),
           h('span', { class: 'muted' }, appFile(item.processName)),
         ),
         note === null
-          ? h('button', { type: 'button', onclick: () => act.addApp(item.processName) }, 'Add')
+          ? h('button', { type: 'button', 'aria-label': `Add ${label}`, onclick: () => act.addApp(item.processName) }, 'Add')
           : h('span', { class: 'muted' }, note),
       );
     }),
@@ -250,12 +251,20 @@ function playlistCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
     h(
       'div',
       { class: 'row' },
-      ui.pickerOpen
-        ? null
-        : h('button', { type: 'button', class: 'primary', onclick: () => act.openPicker() }, current === null ? 'Choose a playlist' : 'Change playlist'),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: ui.pickerOpen ? null : 'primary',
+          'data-key': 'playlist-picker',
+          'aria-expanded': String(ui.pickerOpen),
+          onclick: () => act.showPicker(!ui.pickerOpen),
+        },
+        ui.pickerOpen ? 'Cancel' : current === null ? 'Choose a playlist' : 'Change playlist',
+      ),
       current === null
         ? null
-        : h('button', { type: 'button', disabled: ui.test.status === 'loading', onclick: () => act.testPlayback() }, 'Test playback'),
+        : h('button', { type: 'button', 'aria-disabled': String(ui.test.status === 'loading'), onclick: () => act.testPlayback() }, 'Test playback'),
       testResult(ui),
     ),
     errorFor(ui, 'playlist'),
@@ -284,23 +293,24 @@ function pasteForm(ui: Ui, act: Actions): HTMLElement {
   );
 }
 
-/** The picker (D41): rounded rows with the cover, name and song count. No lengths: they cost a call or more each (D59). */
 function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
-  const list = ui.playlists;
-  if (list.status === 'idle' || list.status === 'loading') return h('div', { class: 'picker' }, muted('Loading your playlists…'), pasteForm(ui, act));
-  if (list.status === 'failed') {
-    return h(
-      'div',
-      { class: 'picker' },
-      h('p', { class: 'error' }, list.message),
-      h('button', { type: 'button', onclick: () => act.loadPlaylists() }, 'Try again'),
-      pasteForm(ui, act),
-    );
-  }
-  const shown = filterPlaylists(list.value, ui.drafts.playlistQuery);
   return h(
     'div',
-    { class: 'picker' },
+    { class: 'picker', onkeydown: onEscape(() => act.showPicker(false)) },
+    playlistChoices(ui, profile, act),
+    pasteForm(ui, act),
+  );
+}
+
+/** The picker's list (D41): rounded rows with the cover, name and song count. No lengths: they cost a call or more each (D59). */
+function playlistChoices(ui: Ui, profile: ProfileView, act: Actions): HTMLElement[] {
+  const list = ui.playlists;
+  if (list.status === 'idle' || list.status === 'loading') return [muted('Loading your playlists…')];
+  if (list.status === 'failed') {
+    return [h('p', { class: 'error' }, list.message), h('button', { type: 'button', onclick: () => act.loadPlaylists() }, 'Try again')];
+  }
+  const shown = filterPlaylists(list.value, ui.drafts.playlistQuery);
+  return [
     h(
       'div',
       { class: 'picker-head' },
@@ -327,7 +337,7 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
           shown.map((p) =>
             h(
               'li',
-              { class: p.uri === profile.playlist?.uri ? 'chosen' : null },
+              { class: p.uri === profile.playlist?.uri ? 'chosen' : null, 'data-key': p.uri },
               art(ui.covers[p.uri], 'tile', p.name),
               h('span', { class: 'grow' }, h('span', { class: 'title' }, p.name), h('span', { class: 'muted' }, playlistDetails(p.trackCount, null))),
               // Spotify asks that covers link back to the playlist (D41); mock playlists have none.
@@ -340,12 +350,11 @@ function playlistPicker(ui: Ui, profile: ProfileView, act: Actions): HTMLElement
                 : null,
               p.uri === profile.playlist?.uri
                 ? h('span', { class: 'muted' }, 'Current')
-                : h('button', { type: 'button', class: 'primary', onclick: () => act.setPlaylist(p) }, 'Use'),
+                : h('button', { type: 'button', class: 'primary', 'aria-label': `Use ${p.name}`, onclick: () => act.setPlaylist(p) }, 'Use'),
             ),
           ),
         ),
-    pasteForm(ui, act),
-  );
+  ];
 }
 
 function deleteCard(ui: Ui, act: Actions): HTMLElement {
@@ -356,7 +365,7 @@ function deleteCard(ui: Ui, act: Actions): HTMLElement {
     h('p', { class: 'lede' }, 'Removes the profile and its app links. Music that is playing keeps playing.'),
     h(
       'button',
-      { type: 'button', class: 'danger', onclick: () => act.deleteProfile() },
+      { type: 'button', class: 'danger', 'data-key': 'delete', onclick: () => act.deleteProfile() },
       ui.confirmDelete ? 'Click again to delete' : 'Delete profile',
     ),
   );

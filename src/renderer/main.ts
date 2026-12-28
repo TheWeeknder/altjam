@@ -11,9 +11,9 @@ import { settingsPage } from './views/settings.js';
 import { setupPanel } from './views/setup.js';
 import { sidebar } from './views/sidebar.js';
 
-const root = document.getElementById('app');
-if (root === null) throw new Error('settings.html has no #app element');
-const main: HTMLElement = root;
+const found = document.getElementById('app');
+if (found === null) throw new Error('settings.html has no #app element');
+const root: HTMLElement = found;
 
 /** The window's state and its actions, from the first app state on. */
 let shown: ReturnType<typeof start> | null = null;
@@ -23,7 +23,7 @@ let lastAccount: AppState['account']['status'] | null = null;
 
 function start(app: AppState) {
   const ui = initialUi(app, nowPlaying);
-  return { ui, act: createActions(ui, main, render) };
+  return { ui, act: createActions(ui, root, render) };
 }
 
 function render(): void {
@@ -36,7 +36,7 @@ function render(): void {
       : ui.tab === 'profile' && selected !== undefined
         ? profileEditor(ui, selected, act)
         : nowPlayingPage(ui, act);
-  patch(main, sidebar(ui, act), h('div', { class: 'content' }, ui.tab === 'now' ? setupPanel(ui) : null, page));
+  patch(root, sidebar(ui, act), h('main', { class: 'content' }, ui.tab === 'now' ? setupPanel(ui) : null, page));
 }
 
 /** Between pushes, the progress bar and time move on their own, without a full render. */
@@ -44,10 +44,10 @@ function tick(): void {
   if (nowPlaying.kind !== 'track' || !nowPlaying.isPlaying) return;
   const elapsed = progressAt(nowPlaying, Date.now());
   // The big page's bar and time, or the sidebar box's bar (D46): only one player is on screen.
-  for (const bar of main.querySelectorAll<HTMLProgressElement>('[data-key="np-progress"], [data-key="mini-progress"]')) {
+  for (const bar of root.querySelectorAll<HTMLProgressElement>('[data-key="np-progress"], [data-key="mini-progress"]')) {
     bar.value = elapsed;
   }
-  const time = main.querySelector<HTMLElement>('[data-key="np-elapsed"]');
+  const time = root.querySelector<HTMLElement>('[data-key="np-elapsed"]');
   if (time !== null) time.textContent = clock(elapsed);
 }
 
@@ -84,4 +84,4 @@ setInterval(tick, 1000);
 const [first, current] = await Promise.all([invoke('state:get', undefined), invoke('nowplaying:get', undefined)]);
 if (current.ok) receiveNowPlaying(current.value);
 if (first.ok) receive(first.value);
-else main.replaceChildren(h('p', { class: 'error' }, first.error.message));
+else root.replaceChildren(h('p', { class: 'error' }, first.error.message));

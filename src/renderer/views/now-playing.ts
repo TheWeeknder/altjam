@@ -2,7 +2,7 @@ import type { NowPlayingProblem, NowPlayingView } from '../../shared/ipc.js';
 import { h } from '../dom.js';
 import { clock, findPlaylist, playlistOf, progressAt, type Track } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
-import { errorFor, spotifyLogo } from './common.js';
+import { errorFor, pageTitle, spotifyLogo } from './common.js';
 
 const PROBLEMS: Record<Exclude<NowPlayingProblem, 'signedOut'>, [string, string]> = {
   mock: ['Mock mode', 'Nothing really plays: there is no Spotify Client ID in .env.'],
@@ -18,7 +18,7 @@ const PROBLEMS: Record<Exclude<NowPlayingProblem, 'signedOut'>, [string, string]
 export function nowPlayingPage(ui: Ui, act: Actions): HTMLElement {
   const view = ui.nowPlaying;
   if (view.kind === 'track') return player(ui, view, act);
-  return h('section', { class: 'page now empty' }, h('h1', {}, 'Now playing'), emptyState(ui, view, act));
+  return h('section', { class: 'page now empty', 'data-key': 'page-empty' }, pageTitle('Now playing'), emptyState(ui, view, act));
 }
 
 function emptyState(ui: Ui, view: Exclude<NowPlayingView, Track>, act: Actions): HTMLElement {
@@ -57,8 +57,8 @@ function player(ui: Ui, view: Track, act: Actions): HTMLElement {
   const artists = view.artists.join(', ');
   return h(
     'section',
-    { class: 'page now' },
-    h('header', { class: 'now-head' }, h('h1', {}, 'Now playing'), from === null ? null : h('p', { class: 'muted' }, `from ${from}`)),
+    { class: 'page now', 'data-key': 'page-now' },
+    h('header', { class: 'now-head' }, pageTitle('Now playing'), from === null ? null : h('p', { class: 'muted' }, `from ${from}`)),
     // Spotify's artwork rules: unaltered, uncropped, 8px corners on a large screen.
     view.art === null ? h('div', { class: 'album placeholder', 'aria-hidden': 'true' }) : h('img', { class: 'album', src: view.art, alt: '' }),
     h('div', { class: 'song' }, h('h2', { title: view.name }, view.name), h('p', { title: artists }, artists)),
@@ -99,8 +99,7 @@ function player(ui: Ui, view: Track, act: Actions): HTMLElement {
 }
 
 /**
- * Back, play/pause and next, for the big page (`np`) and the sidebar box (`mini`, D46). The keys
- * differ per player because patch() restores the focus by data-key.
+ * Back, play/pause and next, for the big page (`np`) and the sidebar box (`mini`, D46).
  */
 export function controlRow(view: Track, act: Actions, key: 'np' | 'mini'): HTMLElement {
   return h(
@@ -116,7 +115,7 @@ function control(action: 'previous' | 'next' | 'pause' | 'play', label: string, 
   return h('button', {
     type: 'button',
     class: `ctl ${action}`,
-    'data-key': `${key}-${action === 'pause' ? 'play' : action}`, // play and pause swap in place, keeping the focus
+    'data-key': `${key}-${action === 'pause' ? 'play' : action}`, // play and pause are one button, which keeps the focus
     'aria-label': label,
     title: label,
     disabled: !allowed,

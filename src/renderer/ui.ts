@@ -141,8 +141,8 @@ export type Actions = {
   /** all: every running process; otherwise only apps with a window (D39). Back to page 1. */
   loadRunning(all: boolean): void;
   showRunningPage(page: number): void;
-  /** Opens the playlist picker, loading the list if it isn't there yet. */
-  openPicker(): void;
+  /** Opens the playlist picker, loading the list if it isn't there yet, or closes it. */
+  showPicker(open: boolean): void;
   /** fresh: ask Spotify again; otherwise playapp may still have the list (D59). */
   loadPlaylists(fresh?: boolean): void;
   /** Without arguments: the pasted link or URI. */

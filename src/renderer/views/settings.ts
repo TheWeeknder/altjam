@@ -3,14 +3,14 @@ import { PROCESS_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
 import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
-import { card, checkboxRow, draftInput, errorFor, muted } from './common.js';
+import { card, checkboxRow, draftInput, errorFor, muted, pageTitle } from './common.js';
 
 /** The Spotify account, start with Windows, notifications, window glass, timings and the ignore list: one card each (D42). */
 export function settingsPage(ui: Ui, act: Actions): HTMLElement {
   return h(
     'section',
-    { class: 'page' },
-    h('h1', {}, 'Settings'),
+    { class: 'page', 'data-key': 'page-settings' },
+    pageTitle('Settings'),
     account(ui, act),
     startup(ui, act),
     notifications(ui, act),
@@ -27,9 +27,13 @@ function timings(ui: Ui, act: Actions): HTMLElement {
     'How long playapp waits before it switches the music.',
     h(
       'form',
-      { class: 'fields', onsubmit: submit(() => act.saveSettings()) },
-      SETTING_FIELDS.map((field) =>
-        h(
+      // novalidate: playapp's own messages, which stay on screen, instead of the browser's pop-up.
+      { class: 'fields', novalidate: true, onsubmit: submit(() => act.saveSettings()) },
+      SETTING_FIELDS.map((field) => {
+        const error = ui.settingErrors[field.key];
+        const helpId = `help-${field.key}`;
+        const errorId = `error-${field.key}`;
+        return h(
           'div',
           { class: 'field' },
           h(
@@ -43,16 +47,16 @@ function timings(ui: Ui, act: Actions): HTMLElement {
               max: field.max,
               step: 1,
               value: ui.settingDrafts[field.key] ?? String(current[field.key]),
+              'aria-describedby': error === undefined ? helpId : `${errorId} ${helpId}`,
+              'aria-invalid': error === undefined ? null : 'true',
               oninput: (e) => act.draftSetting(field.key, inputValue(e)),
             }),
             h('span', { class: 'muted' }, `${field.unit}s (${field.min}–${field.max})`),
           ),
-          h('p', { class: 'muted' }, field.help),
-          ui.settingErrors[field.key] === undefined
-            ? null
-            : h('p', { class: 'error', role: 'alert' }, ui.settingErrors[field.key]),
-        ),
-      ),
+          h('p', { class: 'muted', id: helpId }, field.help),
+          error === undefined ? null : h('p', { class: 'error', role: 'alert', id: errorId }, error),
+        );
+      }),
       h('button', { type: 'submit', class: 'primary' }, 'Save timings'),
     ),
     errorFor(ui, 'settings'),
@@ -73,7 +77,7 @@ function ignoreList(ui: Ui, act: Actions): HTMLElement {
           ignoredApps.map((app) =>
             h(
               'li',
-              {},
+              { 'data-key': app },
               h('span', {}, app),
               h('button', { type: 'button', 'aria-label': `Stop ignoring ${app}`, onclick: () => act.unignoreApp(app) }, 'Remove'),
             ),

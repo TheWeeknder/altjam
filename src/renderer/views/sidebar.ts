@@ -1,5 +1,5 @@
 import { PROFILE_NAME_MAX } from '../../shared/limits.js';
-import { h, submit } from '../dom.js';
+import { h, onEscape, submit } from '../dom.js';
 import { miniPlayerShown, musicMoving, playlistOf, profileSummary, progressAt, sortProfiles, statusDot, type Track } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { art, draftInput, equalizer, errorFor, spotifyLogo } from './common.js';
@@ -62,7 +62,9 @@ function profileList(ui: Ui, act: Actions, moving: boolean): HTMLElement {
       'div',
       { class: 'section-head' },
       h('h2', {}, 'Profiles'),
-      ui.creating ? null : h('button', { type: 'button', class: 'primary new', onclick: () => act.showCreate(true) }, 'New profile'),
+      ui.creating
+        ? null
+        : h('button', { type: 'button', class: 'primary new', 'data-key': 'new-profile', onclick: () => act.showCreate(true) }, 'New profile'),
     ),
     ui.creating ? createForm(ui, act) : null,
     errorFor(ui, 'create'),
@@ -73,6 +75,7 @@ function profileList(ui: Ui, act: Actions, moving: boolean): HTMLElement {
         'button',
         {
           type: 'button',
+          'data-key': `profile-${p.id}`,
           class: playing ? 'profile-card playing' : 'profile-card',
           'aria-current': p.id === open ? 'page' : null,
           onclick: () => act.open(p.id),
@@ -94,7 +97,7 @@ function profileList(ui: Ui, act: Actions, moving: boolean): HTMLElement {
 function createForm(ui: Ui, act: Actions): HTMLElement {
   return h(
     'form',
-    { class: 'create', onsubmit: submit(() => act.createProfile()) },
+    { class: 'create', onsubmit: submit(() => act.createProfile()), onkeydown: onEscape(() => act.showCreate(false)) },
     draftInput(ui, act, 'newName', {
       'data-key': 'new-name',
       'aria-label': 'New profile name',

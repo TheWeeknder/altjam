@@ -27,6 +27,7 @@ import {
   playlistOf,
   profileSummary,
   renameTo,
+  reuse,
   selectedAfterChange,
   setupSteps,
   showSetup,
@@ -430,6 +431,33 @@ describe('the Now Playing box (D46)', () => {
     expect(miniPlayerShown('profile', { kind: 'nothing' })).toBe(false);
     expect(miniPlayerShown('profile', { kind: 'other', isPlaying: true })).toBe(false);
     expect(miniPlayerShown('settings', { kind: 'unavailable', problem: 'signedOut' })).toBe(false);
+  });
+});
+
+describe('reuse (D66)', () => {
+  it('keeps every element when nothing changed', () => {
+    expect(reuse(['a', 'b', 'b'], ['a', 'b', 'b'])).toEqual([0, 1, 2]);
+  });
+
+  it('keeps the others when one is added or removed', () => {
+    expect(reuse(['a', 'c'], ['a', 'b', 'c'])).toEqual([0, null, 1]);
+    expect(reuse(['a', 'b', 'c'], ['a', 'c'])).toEqual([0, 2]);
+    expect(reuse([], ['a'])).toEqual([null]);
+    expect(reuse(['a'], [])).toEqual([]);
+  });
+
+  it('never turns one control into another, or uses an element twice', () => {
+    expect(reuse(['BUTTON Choose a playlist'], ['BUTTON Test playback'])).toEqual([null]);
+    expect(reuse(['a'], ['a', 'a'])).toEqual([0, null]);
+  });
+
+  it('only uses old elements in order, so none that is kept has to move', () => {
+    expect(reuse(['a', 'b', 'c'], ['c', 'a'])).toEqual([2, null]);
+    for (const keys of [['b', 'a', 'c', 'b'], ['c', 'c', 'a', 'b'], ['x', 'b', 'a']]) {
+      const kept = reuse(['a', 'b', 'c', 'b', 'a'], keys).filter((i) => i !== null);
+      expect(kept).toEqual([...kept].sort((x, y) => x - y));
+      expect(new Set(kept).size).toBe(kept.length);
+    }
   });
 });
 

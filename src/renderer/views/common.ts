@@ -11,6 +11,11 @@ export function muted(text: string): HTMLElement {
   return h('p', { class: 'muted' }, text);
 }
 
+/** A page's heading. It can take the focus when a new page opens (D66). */
+export function pageTitle(text: string): HTMLElement {
+  return h('h1', { tabindex: -1 }, text);
+}
+
 /** A titled box with one line about what it's for (D42). */
 export function card(title: string, lede: string, ...children: (Child | Child[])[]): HTMLElement {
   return h('section', { class: 'card' }, h('h2', {}, title), h('p', { class: 'lede' }, lede), ...children);

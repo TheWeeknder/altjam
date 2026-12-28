@@ -20,6 +20,12 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
     return result;
   }
 
+  /** Moves the focus to the control with this `data-key`, for keyboard users (D66). */
+  const focus = (key: string): void => root.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
+
+  /** After another page took the place of the control that was used. */
+  const focusTitle = (): void => root.querySelector<HTMLElement>('h1')?.focus();
+
   function clearError(scope: Scope): void {
     if (ui.error?.scope === scope) ui.error = null;
   }
@@ -93,6 +99,7 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
       ui.drafts.newName = '';
       ui.creating = false;
       actions.open(created.value.id);
+      focusTitle();
     },
     async renameProfile() {
       const profile = selected();
@@ -102,6 +109,7 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
       if (!(await change('profile', 'profiles:rename', { profileId: profile.id, name })).ok) return;
       ui.drafts.rename = null;
       render();
+      focus('rename-open');
     },
     async deleteProfile() {
       const profileId = ui.selectedId;
@@ -111,12 +119,15 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
         render();
         return;
       }
-      if ((await change('profile', 'profiles:delete', { profileId })).ok) actions.open(null);
+      if (!(await change('profile', 'profiles:delete', { profileId })).ok) return;
+      actions.open(null);
+      focusTitle();
     },
     showAppPicker(open) {
       if (!open) {
         closeAppPicker(ui);
         render();
+        focus('app-picker');
         return;
       }
       ui.appPickerOpen = true;
@@ -166,16 +177,19 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
     async openPlaylist(uri) {
       await change('playlist', 'playlists:open', { uri });
     },
-    openPicker() {
-      ui.pickerOpen = true;
-      if (ui.playlists.status === 'idle' || ui.playlists.status === 'failed') actions.loadPlaylists();
+    showPicker(open) {
+      ui.pickerOpen = open;
+      ui.drafts.playlistQuery = '';
+      if (!open) clearError('playlist');
+      if (open && (ui.playlists.status === 'idle' || ui.playlists.status === 'failed')) actions.loadPlaylists();
       else render();
+      focus(open ? 'playlist-query' : 'playlist-picker');
     },
     showCreate(open) {
       ui.creating = open;
       if (!open) clearError('create');
       render();
-      if (open) root.querySelector<HTMLInputElement>('[data-key="new-name"]')?.focus();
+      focus(open ? 'new-name' : 'new-profile');
     },
     showRename(open) {
       const profile = selected();
@@ -184,18 +198,28 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
       if (!open) clearError('profile');
       render();
       if (open) root.querySelector<HTMLInputElement>('[data-key="rename"]')?.select();
+      else focus('rename-open');
     },
     async control(action) {
       await change('player', 'player:control', { action });
     },
     async setVolume(percent) {
       ui.volumeHeld = false;
+      // Shown at once: until the next refresh, a render would put the old volume back.
+      if (ui.nowPlaying.kind === 'track') ui.nowPlaying = { ...ui.nowPlaying, volume: percent };
       await change('player', 'player:volume', { percent });
       render();
     },
     dragVolume(on) {
-      ui.volumeHeld = on;
-      if (!on) render();
+      if (on) {
+        ui.volumeHeld = true;
+        return;
+      }
+      // After the slider's change event, which follows this one: a render before it would undo the drag.
+      setTimeout(() => {
+        ui.volumeHeld = false;
+        render();
+      });
     },
     async openTrack() {
       await change('player', 'nowplaying:open', undefined);
@@ -210,8 +234,7 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
       if (!(await change('playlist', 'profiles:set-playlist', request)).ok) return;
       if (choice === undefined) ui.drafts.playlist = '';
       ui.test = { status: 'idle' }; // the last test was of the old playlist
-      ui.pickerOpen = false;
-      render();
+      actions.showPicker(false);
     },
     async setQuiet(on) {
       const profileId = ui.selectedId;
@@ -223,7 +246,7 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
     },
     testPlayback() {
       const profileId = ui.selectedId;
-      if (profileId === null) return;
+      if (profileId === null || ui.test.status === 'loading') return;
       void load(
         async () => {
           const result = await invoke('playback:test', { profileId });
