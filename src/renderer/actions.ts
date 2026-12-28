@@ -99,6 +99,7 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
       ui.drafts.newName = '';
       ui.creating = false;
       actions.open(created.value.id);
+      root.querySelector('.profile-card[aria-current]')?.scrollIntoView({ block: 'nearest' }); // in a long list
       focusTitle();
     },
     async renameProfile() {

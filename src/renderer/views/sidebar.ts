@@ -1,3 +1,4 @@
+import type { ProfileView } from '../../shared/ipc.js';
 import { PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { h, onEscape, submit } from '../dom.js';
 import { miniPlayerShown, musicMoving, playlistOf, profileSummary, progressAt, sortProfiles, statusDot, type Track } from '../model.js';
@@ -54,7 +55,7 @@ export function sidebar(ui: Ui, act: Actions): HTMLElement {
 }
 
 function profileList(ui: Ui, act: Actions, moving: boolean): HTMLElement {
-  const open = ui.tab === 'profile' ? ui.selectedId : null;
+  const { profiles } = ui.app;
   return h(
     'nav',
     { class: 'profiles', 'aria-label': 'Profiles' },
@@ -64,33 +65,44 @@ function profileList(ui: Ui, act: Actions, moving: boolean): HTMLElement {
       h('h2', {}, 'Profiles'),
       ui.creating
         ? null
-        : h('button', { type: 'button', class: 'primary new', 'data-key': 'new-profile', onclick: () => act.showCreate(true) }, 'New profile'),
+        : h(
+            'button',
+            {
+              type: 'button',
+              class: profiles.length === 0 ? 'primary new' : 'new',
+              'data-key': 'new-profile',
+              onclick: () => act.showCreate(true),
+            },
+            'New profile',
+          ),
     ),
     ui.creating ? createForm(ui, act) : null,
     errorFor(ui, 'create'),
-    sortProfiles(ui.app.profiles).map((p) => {
-      const playing = ui.app.playingProfileId === p.id;
-      const playlist = playlistOf(p);
-      return h(
-        'button',
-        {
-          type: 'button',
-          'data-key': `profile-${p.id}`,
-          class: playing ? 'profile-card playing' : 'profile-card',
-          'aria-current': p.id === open ? 'page' : null,
-          onclick: () => act.open(p.id),
-        },
-        art(playlist === null ? null : ui.covers[playlist.uri], 'thumb', p.name),
-        h(
-          'span',
-          { class: 'grow' },
-          h('span', { class: 'name' }, p.name, p.active ? null : h('span', { class: 'badge' }, 'inactive')),
-          h('span', { class: 'caption' }, profileSummary(p)),
-        ),
-        playing ? equalizer(moving) : null,
-      );
-    }),
-    ui.app.profiles.length === 0 && !ui.creating ? h('p', { class: 'caption empty' }, 'No profiles yet.') : null,
+    h('div', { class: 'profile-list' }, sortProfiles(profiles).map((p) => profileCard(ui, p, act, moving))),
+    profiles.length === 0 && !ui.creating ? h('p', { class: 'caption empty' }, 'No profiles yet.') : null,
+  );
+}
+
+function profileCard(ui: Ui, profile: ProfileView, act: Actions, moving: boolean): HTMLElement {
+  const playing = ui.app.playingProfileId === profile.id;
+  const playlist = playlistOf(profile);
+  return h(
+    'button',
+    {
+      type: 'button',
+      'data-key': `profile-${profile.id}`,
+      class: playing ? 'profile-card playing' : 'profile-card',
+      'aria-current': ui.tab === 'profile' && profile.id === ui.selectedId ? 'page' : null,
+      onclick: () => act.open(profile.id),
+    },
+    art(playlist === null ? null : ui.covers[playlist.uri], 'thumb', profile.name),
+    h(
+      'span',
+      { class: 'grow' },
+      h('span', { class: 'name' }, profile.name, profile.active ? null : h('span', { class: 'badge' }, 'inactive')),
+      h('span', { class: 'caption' }, profileSummary(profile)),
+    ),
+    playing ? equalizer(moving) : null,
   );
 }
 

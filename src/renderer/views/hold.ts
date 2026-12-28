@@ -26,7 +26,7 @@ export function holdCard(ui: Ui, act: Actions): HTMLElement {
     'section',
     { class: 'hold', 'aria-label': HOLD_NAME },
     h('h2', {}, HOLD_NAME),
-    h('p', { class: 'caption' }, "playapp won't switch playlists while this is on."),
+    h('p', { class: 'caption' }, "playapp won't switch playlists."),
     h(
       'div',
       { class: 'chips' },

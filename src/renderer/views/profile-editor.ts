@@ -106,7 +106,7 @@ function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
         'button',
         {
           type: 'button',
-          class: ui.appPickerOpen ? null : 'primary',
+          class: ui.appPickerOpen || profile.apps.length > 0 ? null : 'primary', // blue: the next thing to do (D67)
           'data-key': 'app-picker',
           'aria-expanded': String(ui.appPickerOpen),
           onclick: () => act.showAppPicker(!ui.appPickerOpen),
@@ -255,7 +255,7 @@ function playlistCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
         'button',
         {
           type: 'button',
-          class: ui.pickerOpen ? null : 'primary',
+          class: ui.pickerOpen || current !== null || profile.apps.length === 0 ? null : 'primary',
           'data-key': 'playlist-picker',
           'aria-expanded': String(ui.pickerOpen),
           onclick: () => act.showPicker(!ui.pickerOpen),
@@ -350,7 +350,7 @@ function playlistChoices(ui: Ui, profile: ProfileView, act: Actions): HTMLElemen
                 : null,
               p.uri === profile.playlist?.uri
                 ? h('span', { class: 'muted' }, 'Current')
-                : h('button', { type: 'button', class: 'primary', 'aria-label': `Use ${p.name}`, onclick: () => act.setPlaylist(p) }, 'Use'),
+                : h('button', { type: 'button', 'aria-label': `Use ${p.name}`, onclick: () => act.setPlaylist(p) }, 'Use'),
             ),
           ),
         ),

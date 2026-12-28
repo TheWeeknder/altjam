@@ -62,7 +62,7 @@ export class SettingsWindow {
     nativeTheme.themeSource = 'dark'; // the window is always dark (D42), and so is its Acrylic
     const win = new BrowserWindow({
       width: 1000,
-      height: 760,
+      height: 800,
       minWidth: 640,
       minHeight: 480,
       show: false,
