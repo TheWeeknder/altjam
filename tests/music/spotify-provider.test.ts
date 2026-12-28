@@ -332,6 +332,119 @@ describe('SpotifyProvider: auth and rate limits', () => {
   });
 });
 
+describe('SpotifyProvider: a playlist goes on where it was left (D63)', () => {
+  const SONG = `spotify:track:${'S'.repeat(22)}`;
+  const at = (uri: string, item: unknown, progress: number, isPlaying = true): Reply => {
+    const reply = player(uri, isPlaying);
+    return { ...reply, body: { ...(reply.body as object), item, progress_ms: progress } };
+  };
+  const PLAY = 'PUT /me/player/play';
+  const from = (uri: string, song: string, ms: number) =>
+    `${PLAY} ${JSON.stringify({ context_uri: uri, offset: { uri: song }, position_ms: ms })}`;
+  const puts = (requests: string[]) => requests.filter((r) => r.startsWith('PUT'));
+  const playOther = (provider: SpotifyProvider) => provider.play(OTHER, { force: false });
+
+  it('back to a playlist: same song and position, with no extra calls', async () => {
+    const { provider, api, requests } = setup({
+      'GET /me/player': [noContent, at(FOCUS, { uri: SONG }, 61_000), player(OTHER, true)],
+      'GET /me/player/devices': [devices([{ id: 'dev-1', name: 'MYPC' }])],
+      [`${PLAY}?device_id=dev-1`]: [noContent],
+      [PLAY]: [noContent, noContent],
+    });
+    await play(provider); // 3 calls
+    await playOther(provider); // 2 calls: FOCUS is left at 1:01
+    expect(await play(provider)).toEqual({ outcome: 'ok' }); // 2 calls
+    expect(puts(requests).at(-1)).toBe(from(FOCUS, SONG, 61_000));
+    expect(api.calls).toBe(7);
+  });
+
+  it('uses a place only once: a later play without a fresh one starts from the beginning', async () => {
+    const { provider, requests } = setup({
+      'GET /me/player': [at(FOCUS, { uri: SONG }, 61_000), player(OTHER, true), noContent],
+      'GET /me/player/devices': [devices([{ id: 'dev-1', name: 'MYPC' }])],
+      [`${PLAY}?device_id=dev-1`]: [noContent],
+      [PLAY]: [noContent, noContent],
+    });
+    await playOther(provider);
+    await play(provider);
+    await play(provider); // Spotify was closed meanwhile
+    expect(puts(requests).slice(1)).toEqual([from(FOCUS, SONG, 61_000), `${PLAY}?device_id=dev-1 ${playBody}`]);
+  });
+
+  it("keeps the place when the device went away, and uses it on this computer's device", async () => {
+    const { provider, requests } = setup({
+      'GET /me/player': [at(FOCUS, { uri: SONG }, 5_000), player(OTHER, true)],
+      'GET /me/player/devices': [devices([{ id: 'dev-1', name: 'MYPC' }])],
+      [PLAY]: [noContent, error(404, 'No active device', 'NO_ACTIVE_DEVICE')],
+      [`${PLAY}?device_id=dev-1`]: [noContent],
+    });
+    await playOther(provider);
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(puts(requests).at(-1)).toBe(from(FOCUS, SONG, 5_000).replace(PLAY, `${PLAY}?device_id=dev-1`));
+  });
+
+  it.each([400, 404])('Spotify refuses the place (%i): plays from the beginning', async (status) => {
+    const { provider, requests } = setup({
+      'GET /me/player': [at(FOCUS, { uri: SONG }, 5_000), player(OTHER, true)],
+      [PLAY]: [noContent, error(status, 'Non existing item'), noContent],
+    });
+    await playOther(provider);
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(puts(requests).slice(1)).toEqual([from(FOCUS, SONG, 5_000), `${PLAY} ${playBody}`]);
+  });
+
+  it("another failure isn't tried again at once, and the place is kept for the next play", async () => {
+    const { provider, requests } = setup({
+      'GET /me/player': [at(FOCUS, { uri: SONG }, 5_000), player(OTHER, true), player(OTHER, true)],
+      [PLAY]: [noContent, error(502, 'Bad gateway'), noContent],
+    });
+    await playOther(provider);
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'error' });
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(puts(requests).slice(1)).toEqual([from(FOCUS, SONG, 5_000), from(FOCUS, SONG, 5_000)]);
+  });
+
+  it("uses the playlist's own song when Spotify plays another copy of it", async () => {
+    const copy = { uri: `spotify:track:${'C'.repeat(22)}`, linked_from: { uri: SONG } };
+    const { provider, requests } = setup({
+      'GET /me/player': [at(FOCUS, copy, 5_000), player(OTHER, true)],
+      [PLAY]: [noContent, noContent],
+    });
+    await playOther(provider);
+    await play(provider);
+    expect(puts(requests).at(-1)).toBe(from(FOCUS, SONG, 5_000));
+  });
+
+  it.each([
+    ['a podcast', { uri: `spotify:episode:${'E'.repeat(22)}` }],
+    ['a local file', { uri: 'spotify:local:a:b:c:120' }],
+    ['nothing', null],
+  ])('left at %s: starts from the beginning', async (_, item) => {
+    const { provider, requests } = setup({
+      'GET /me/player': [at(FOCUS, item, 5_000), player(OTHER, true)],
+      [PLAY]: [noContent, noContent],
+    });
+    await playOther(provider);
+    await play(provider);
+    expect(puts(requests).at(-1)).toBe(`${PLAY} ${playBody}`);
+  });
+
+  it('sign-out forgets the places, and no song or playlist is ever logged', async () => {
+    const { api, auth, requests } = setup({
+      'GET /me/player': [at(FOCUS, { uri: SONG }, 5_000), at(OTHER, { uri: SONG }, 7_000), player(FOCUS, true), player(OTHER, true)],
+      [PLAY]: [noContent, noContent, noContent, noContent],
+    });
+    const lines: string[] = [];
+    const provider = new SpotifyProvider(api, auth, 'MYPC', (line) => lines.push(line));
+    await playOther(provider);
+    await play(provider); // continued
+    provider.signedOut();
+    await playOther(provider); // left at 7 s before the sign-out
+    expect(puts(requests).at(-1)).toBe(`${PLAY} ${JSON.stringify({ context_uri: OTHER })}`);
+    expect(lines).toEqual(['spotify: ok, 2 API call(s)', 'spotify: continued', 'spotify: ok, 2 API call(s)', 'spotify: ok, 2 API call(s)']);
+  });
+});
+
 describe('SpotifyProvider.listPlaylists', () => {
   const pl = (id: string, name: string, total?: number) => ({
     id,

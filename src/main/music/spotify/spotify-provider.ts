@@ -15,6 +15,7 @@ import {
   PremiumRequiredError,
   QuotaExceededError,
   RestrictedError,
+  SpotifyApiError,
 } from './errors.js';
 import { apiPath, type SpotifyApi } from './spotify-fetch.js';
 
@@ -22,8 +23,13 @@ type PlayerState = {
   is_playing?: boolean;
   device?: { is_active?: boolean };
   context?: { uri?: string } | null;
+  progress_ms?: number | null;
+  /** `linked_from`: the playlist's own song, when Spotify plays another copy of it. */
+  item?: { uri?: string; linked_from?: { uri?: string } } | null;
   actions?: { disallows?: Record<string, boolean | undefined> };
 };
+/** Where a playlist was left, as PUT /me/player/play takes it. */
+type Place = { offset: { uri: string }; position_ms: number };
 type Device = { id: string | null; name: string; type: string; is_restricted?: boolean };
 type Failure = Extract<PlayResult, { outcome: 'failed' }>;
 
@@ -31,6 +37,8 @@ type Failure = Extract<PlayResult, { outcome: 'failed' }>;
 const MAX_PLAYLIST_PAGES = 40;
 /** A playlist's length reads at most 20 pages of 100 songs (D44). */
 const MAX_LENGTH_PAGES = 20;
+/** Podcasts and local files have other URIs: a playlist left at one starts from the beginning. */
+const TRACK_URI = /^spotify:track:[A-Za-z0-9]{22}$/;
 /** How long a playlist list is reused, in memory only (D59). */
 const LIST_MAX_AGE_MS = 60 * 60_000;
 
@@ -39,13 +47,16 @@ const LIST_MAX_AGE_MS = 60 * 60_000;
  * - read the player first: never restart the playlist that is already playing;
  * - the user's own music (paused, or another playlist) is a manual override: don't play;
  * - with no active device, play on this computer's device by id;
- * - no polling: at most 2 API calls per switch, 3 with a device lookup.
+ * - a playlist that was left goes on at the same song and position (D63);
+ * - no polling: at most 2 API calls per switch, 3 with a device lookup (1 more if Spotify refuses the place).
  */
 export class SpotifyProvider implements MusicProvider, PlaylistSource {
   readonly name = 'spotify';
   private lastStarted: string | null = null; // the playlist playapp last started this session
   private premiumRequired = false; // after PREMIUM_REQUIRED, stop calling until the next sign-in
   private listed: { at: number; playlists: PlaylistChoice[] } | null = null;
+  /** Where each playlist was left, by its URI (D63). In memory only, never logged. */
+  private readonly places = new Map<string, Place>();
 
   constructor(
     private readonly api: SpotifyApi,
@@ -66,14 +77,18 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
     } catch (error) {
       result = this.toFailure(error);
     }
-    if (result.outcome === 'ok') this.lastStarted = playlistUri;
+    if (result.outcome === 'ok') {
+      this.lastStarted = playlistUri;
+      this.places.delete(playlistUri); // it plays on from here, so the old place must not be used again
+    }
     this.log(`spotify: ${result.outcome}, ${this.api.calls - before} API call(s)`);
     return result;
   }
 
-  /** After sign-out: forget this session's playlist, list and Premium result, which belong to that account. */
+  /** After sign-out: forget this session's playlist, list, places and Premium result, which belong to that account. */
   signedOut(): void {
     this.listed = null;
+    this.places.clear();
     this.lastStarted = null;
     this.premiumRequired = false;
   }
@@ -169,6 +184,7 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
   private async switchTo(uri: string, force: boolean): Promise<PlayResult> {
     const { status, data } = await this.api.request('GET', '/me/player');
     const player = status === 200 ? (data as PlayerState | null) : null;
+    if (player !== null) this.rememberPlace(player);
 
     if (player !== null && player.device?.is_active !== false) {
       const context = player.context?.uri ?? null;
@@ -188,7 +204,7 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
         return failed('notAllowedNow', 'Spotify disallows interrupting playback now.');
       }
       try {
-        await this.api.request('PUT', '/me/player/play', { context_uri: uri });
+        await this.start('/me/player/play', uri);
         return { outcome: 'ok' };
       } catch (error) {
         if (!(error instanceof NoActiveDeviceError)) throw error;
@@ -198,8 +214,31 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
 
     const device = await this.findThisComputer();
     if (device === null) return failed('spotifyNotOpen', 'No Spotify device for this computer. Open the Spotify app.');
-    await this.api.request('PUT', `/me/player/play?device_id=${encodeURIComponent(device)}`, { context_uri: uri });
+    await this.start(`/me/player/play?device_id=${encodeURIComponent(device)}`, uri);
     return { outcome: 'ok' };
+  }
+
+  /** The playlist that is loaded now is about to be left: keep its song and position (D63). */
+  private rememberPlace({ context, item, progress_ms }: PlayerState): void {
+    const song = item?.linked_from?.uri ?? item?.uri ?? '';
+    if (typeof context?.uri !== 'string' || !TRACK_URI.test(song) || typeof progress_ms !== 'number') return;
+    this.places.set(context.uri, { offset: { uri: song }, position_ms: progress_ms });
+  }
+
+  /** Starts a playlist where it was left, or from the beginning when that isn't known or possible. */
+  private async start(path: string, uri: string): Promise<void> {
+    const place = this.places.get(uri);
+    if (place !== undefined) {
+      try {
+        await this.api.request('PUT', path, { context_uri: uri, ...place });
+        this.log('spotify: continued');
+        return;
+      } catch (error) {
+        if (!isRefused(error)) throw error;
+        this.places.delete(uri); // such as a song that was removed from the playlist
+      }
+    }
+    await this.api.request('PUT', path, { context_uri: uri });
   }
 
   /** This computer's Spotify app: the Computer device named like this PC, or else the only one. */
@@ -230,6 +269,11 @@ export function failureOf(error: unknown): { reason: FailReason; message: string
   if (error instanceof NoActiveDeviceError) return { reason: 'spotifyNotOpen', message };
   if (error instanceof QuotaExceededError) return { reason: 'quotaExceeded', message };
   return { reason: 'error', message };
+}
+
+/** Spotify didn't accept what was asked for (400, 404), rather than a missing device. */
+function isRefused(error: unknown): boolean {
+  return error instanceof SpotifyApiError && !(error instanceof NoActiveDeviceError) && [400, 404].includes(error.status);
 }
 
 function failed(reason: FailReason, message: string): Failure {
