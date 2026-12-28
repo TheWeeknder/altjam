@@ -37,6 +37,7 @@ const CHANNELS = [
   'startup:set',
   'notifications:set',
   'glass:set',
+  'text-size:set',
 ] as const satisfies readonly Channel[];
 
 // Compile-time check that the list has every channel.

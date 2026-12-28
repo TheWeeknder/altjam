@@ -99,7 +99,7 @@ function profileCard(ui: Ui, profile: ProfileView, act: Actions, moving: boolean
     h(
       'span',
       { class: 'grow' },
-      h('span', { class: 'name' }, profile.name, profile.active ? null : h('span', { class: 'badge' }, 'inactive')),
+      h('span', { class: 'name' }, h('span', {}, profile.name), profile.active ? null : h('span', { class: 'badge' }, 'inactive')),
       h('span', { class: 'caption' }, profileSummary(profile)),
     ),
     playing ? equalizer(moving) : null,

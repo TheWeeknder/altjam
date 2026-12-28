@@ -1,6 +1,6 @@
 import { PLAYLIST_INPUT_MAX, PLAYLIST_NAME_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { HOLD_PRESETS_MIN } from '../../shared/hold.js';
-import { GLASS_LEVELS, type Channel, type PlayerAction, type Request } from '../../shared/ipc.js';
+import { GLASS_LEVELS, TEXT_SIZES, type Channel, type PlayerAction, type Request } from '../../shared/ipc.js';
 import { ValidationError } from '../data/validation.js';
 
 /**
@@ -104,6 +104,7 @@ export const VALIDATORS: Validators = {
   'startup:set': onOff('on'),
   'notifications:set': onOff('on'),
   'glass:set': (input) => ({ level: oneOf(object(input, ['level']).level, 'level', GLASS_LEVELS) }),
+  'text-size:set': (input) => ({ size: oneOf(object(input, ['size']).size, 'size', TEXT_SIZES) }),
   'profiles:create': (input) => ({ name: profileName(object(input, ['name']).name) }),
   'profiles:rename': (input) => {
     const o = object(input, ['profileId', 'name']);

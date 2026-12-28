@@ -13,7 +13,7 @@ import { CHANNELS, isTrustedSender, VALIDATORS } from '../../src/main/ipc/valida
 import type { PlaylistSource, PlayResult } from '../../src/main/music/music-provider.js';
 import { ValidationError } from '../../src/main/data/validation.js';
 import { NotifySetting } from '../../src/main/switch-notifier.js';
-import { GlassSetting } from '../../src/main/window/glass.js';
+import { glassSetting, textSizeSetting } from '../../src/main/window/saved-choice.js';
 import type { NowPlayingView } from '../../src/shared/ipc.js';
 
 const ID = 'AbCdEfGhIjKlMnOpQrSt12'; // synthetic
@@ -48,7 +48,8 @@ let mock: boolean;
 let signOuts: number;
 let startupOn: boolean | 'unavailable';
 let notify: NotifySetting;
-let glass: GlassSetting;
+let glass: ReturnType<typeof glassSetting>;
+let textSize: ReturnType<typeof textSizeSetting>;
 let testResult: PlayResult;
 let holds: (number | null | 'stop')[];
 let runningAsked: boolean[];
@@ -65,7 +66,8 @@ beforeEach(() => {
   db = Db.open(':memory:');
   const store = createSqliteStore(db);
   notify = new NotifySetting(store.meta);
-  glass = new GlassSetting(store.meta);
+  glass = glassSetting(store.meta);
+  textSize = textSizeSetting(store.meta);
   const config = new ConfigService(store, 'electron.exe');
   const profiles = new ProfileService(store, config, 'electron.exe');
   const settings = new SettingsService(store, config, 'electron.exe');
@@ -116,6 +118,7 @@ beforeEach(() => {
         startup: { available: true, on: startupOn === true },
         notifications: notify.isOn(),
         glass: glass.get(),
+        textSize: textSize.get(),
         ownProcess: 'electron.exe',
         accent: '#0078d4',
         playingProfileId: null,
@@ -188,6 +191,7 @@ beforeEach(() => {
     },
     setNotifications: (on) => notify.set(on),
     setGlass: (level) => glass.set(level),
+    setTextSize: (size) => textSize.set(size),
     ownProcess: 'electron.exe',
     changed: () => changes++,
     log: (line) => logs.push(line),
@@ -464,6 +468,7 @@ describe('handlers', () => {
       'startup:set': { on: true },
       'notifications:set': { on: false },
       'glass:set': { level: 'clear' },
+      'text-size:set': { size: 'large' },
       'apps:running': { all: true },
       'player:control': { action: 'next' },
       'player:volume': { percent: 40 },
@@ -573,6 +578,22 @@ describe('switch notifications over IPC (D45)', () => {
     expect(notify.isOn()).toBe(false);
     expect(await value(handlers['notifications:set']({ on: true }))).toBe(true);
     expect(changes).toBe(2);
+  });
+});
+
+describe('text size over IPC (D68)', () => {
+  it('accepts only a known size', () => {
+    for (const size of ['normal', 'large', 'extraLarge'] as const) expect(VALIDATORS['text-size:set']({ size })).toEqual({ size });
+    for (const size of ['Large', '', 1.3, null, undefined]) expect(() => VALIDATORS['text-size:set']({ size })).toThrow(/"size"/);
+    expect(() => VALIDATORS['text-size:set']({ size: 'large', extra: 1 })).toThrow(/unknown field/);
+  });
+
+  it('is Normal at first, and a new size is saved and shown in the state', async () => {
+    expect((await value(handlers['state:get'](undefined))).textSize).toBe('normal');
+    expect(await value(handlers['text-size:set']({ size: 'extraLarge' }))).toBe('extraLarge');
+    expect((await value(handlers['state:get'](undefined))).textSize).toBe('extraLarge');
+    expect(textSize.get()).toBe('extraLarge');
+    expect(changes).toBe(1);
   });
 });
 

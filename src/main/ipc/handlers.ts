@@ -10,6 +10,7 @@ import type {
   Response,
   Result,
   StartupView,
+  TextSize,
 } from '../../shared/ipc.js';
 import { profileView, settingsView } from '../app-state.js';
 import { normalizePlaylist } from '../config/playlist.js';
@@ -63,6 +64,8 @@ export type HandlerDeps = {
   setNotifications: (on: boolean) => boolean;
   /** "Window glass" (D47): saves the level and returns it. */
   setGlass: (level: GlassLevel) => GlassLevel;
+  /** "Text size" (D68): applies the size to the window, saves it and returns it. */
+  setTextSize: (size: TextSize) => TextSize;
   ownProcess: string;
   /** Called after every successful change: pushes the new state to the window and the tray. */
   changed: () => void;
@@ -100,6 +103,7 @@ const CHANGES: ReadonlySet<Channel> = new Set<Channel>([
   'startup:set',
   'notifications:set',
   'glass:set',
+  'text-size:set',
 ]);
 
 /**
@@ -218,6 +222,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     'startup:set': ({ on }) => deps.setStartup(on),
     'notifications:set': ({ on }) => deps.setNotifications(on),
     'glass:set': ({ level }) => deps.setGlass(level),
+    'text-size:set': ({ size }) => deps.setTextSize(size),
     'playback:test': async ({ profileId }) => {
       const profile = profiles.list().find((p) => p.id === profileId);
       if (profile === undefined) throw new ValidationError('notFound', 'That profile no longer exists.');

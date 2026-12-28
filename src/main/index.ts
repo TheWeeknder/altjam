@@ -30,7 +30,7 @@ import { NotifySetting, SwitchNotifier, type Notice } from './switch-notifier.js
 import { createTray, type AppTray } from './tray/tray.js';
 import { clockTime, holdText, type HoldMinutes, type HoldView } from '../shared/hold.js';
 import type { Hold } from './core/types.js';
-import { GlassSetting } from './window/glass.js';
+import { glassSetting, textSizeSetting } from './window/saved-choice.js';
 import { registerAppScheme, serveAppProtocol, SettingsWindow } from './window/settings-window.js';
 
 // Kept at module level so the tray icon isn't garbage-collected.
@@ -106,7 +106,9 @@ async function main(): Promise<void> {
     set: (openAtLogin) => app.setLoginItemSettings({ openAtLogin }),
   });
   const notifySetting = new NotifySetting(store.meta); // D45, on unless turned off
-  const glassSetting = new GlassSetting(store.meta); // D47, Balanced unless changed
+  const glass = glassSetting(store.meta); // D47
+  const textSize = textSizeSetting(store.meta); // D68
+  settingsWindow.setTextSize(textSize.get());
   /** The database profile for one of the core's ids. */
   const profileFor = (id: string | null) => profiles.list().find((p) => coreProfileId(p.id) === id);
   const stateHub: StateHub = new StateHub(music.initialStatus, {
@@ -124,7 +126,8 @@ async function main(): Promise<void> {
         pausedUntil: switcher.pausedUntil(),
         startup: startup.view(),
         notifications: notifySetting.isOn(),
-        glass: glassSetting.get(),
+        glass: glass.get(),
+        textSize: textSize.get(),
         ownProcess,
         accent: accentColor(systemPreferences.getAccentColor()),
         playingProfileId: current === undefined || current.quiet ? null : current.id,
@@ -270,7 +273,12 @@ async function main(): Promise<void> {
       },
       setGlass: (level) => {
         log(`window glass: ${level}`);
-        return glassSetting.set(level);
+        return glass.set(level);
+      },
+      setTextSize: (size) => {
+        log(`text size: ${size}`);
+        settingsWindow.setTextSize(size);
+        return textSize.set(size);
       },
       ownProcess,
       changed: () => stateHub.publish(),

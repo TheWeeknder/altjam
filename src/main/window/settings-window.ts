@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { release } from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, nativeTheme, protocol, session } from 'electron';
-import { NOW_PLAYING_CHANGED, STATE_CHANGED, type AppState, type NowPlayingView } from '../../shared/ipc.js';
+import { NOW_PLAYING_CHANGED, STATE_CHANGED, type AppState, type NowPlayingView, type TextSize } from '../../shared/ipc.js';
 import { APP_SCHEME, CSP, resolveAppUrl, SETTINGS_URL } from './protocol.js';
 
 /** Must run before the app is ready. */
@@ -41,9 +41,16 @@ export function serveAppProtocol(distDir: string): void {
 const ACRYLIC = Number(release().split('.')[2] ?? 0) >= 22621;
 const PLAIN_BACKGROUND = '#111417';
 
+/** Text size (D68) as a page zoom: everything grows, not only the letters. */
+const ZOOM: Record<TextSize, number> = { normal: 1, large: 1.15, extraLarge: 1.3 };
+/** The smallest window at the normal text size; it grows with the zoom. */
+const MIN_WIDTH = 640;
+const MIN_HEIGHT = 480;
+
 /** The one settings window: opened from the tray, focused again if it's already open. */
 export class SettingsWindow {
   private window: BrowserWindow | null = null;
+  private zoom = 1;
 
   /** `onVisible`: shown or restored (true), minimized, hidden or closed (false). Now Playing asks Spotify only while true (D43). */
   constructor(
@@ -63,8 +70,6 @@ export class SettingsWindow {
     const win = new BrowserWindow({
       width: 1000,
       height: 800,
-      minWidth: 640,
-      minHeight: 480,
       show: false,
       title: 'playapp',
       // The packaged exe already carries it; this covers `npm start` (D40).
@@ -86,7 +91,10 @@ export class SettingsWindow {
     // The page may never leave app://settings/ or open other windows.
     win.webContents.on('will-navigate', (event) => event.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.once('ready-to-show', () => win.show());
+    win.once('ready-to-show', () => {
+      this.applyZoom(win);
+      win.show();
+    });
     win.on('show', () => this.onVisible(true));
     win.on('restore', () => this.onVisible(true));
     win.on('minimize', () => this.onVisible(false));
@@ -99,6 +107,21 @@ export class SettingsWindow {
       this.log(`settings window failed to load: ${error instanceof Error ? error.message : 'unknown error'}`);
     });
     this.window = win;
+  }
+
+  setTextSize(size: TextSize): void {
+    this.zoom = ZOOM[size];
+    if (this.window !== null) this.applyZoom(this.window);
+  }
+
+  private applyZoom(win: BrowserWindow): void {
+    win.webContents.setZoomFactor(this.zoom);
+    const minWidth = Math.round(MIN_WIDTH * this.zoom);
+    const minHeight = Math.round(MIN_HEIGHT * this.zoom);
+    win.setMinimumSize(minWidth, minHeight);
+    // Windows applies a new minimum only when the user resizes, so a smaller window grows here.
+    const [width = 0, height = 0] = win.getSize();
+    if (width < minWidth || height < minHeight) win.setSize(Math.max(width, minWidth), Math.max(height, minHeight));
   }
 
   isOpen(): boolean {

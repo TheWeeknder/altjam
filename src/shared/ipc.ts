@@ -56,6 +56,8 @@ export type AppState = {
   notifications: boolean;
   /** How see-through the window is (D47). */
   glass: GlassLevel;
+  /** How large the window's text and buttons are (D68). */
+  textSize: TextSize;
   /** The Windows accent colour as '#rrggbb', or null to use the default blue (D38). */
   accent: string | null;
   /** The profile whose playlist playapp last started, or null, also for a quiet one (D42: the equalizer and status pill). */
@@ -107,6 +109,10 @@ export type PlayerAction = 'previous' | 'next' | 'pause' | 'play';
 /** The window's glass (D47): Clear and Balanced show more of the desktop than Solid. */
 export const GLASS_LEVELS = ['clear', 'balanced', 'solid'] as const;
 export type GlassLevel = (typeof GLASS_LEVELS)[number];
+
+/** Text size (D68): everything in the window grows with it. */
+export const TEXT_SIZES = ['normal', 'large', 'extraLarge'] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
 
 /** An app for the app picker: a process name (never a window title) and its description. */
 export type AppChoice = { processName: string; description: string | null };
@@ -161,6 +167,8 @@ export interface IpcApi {
   'notifications:set': { request: { on: boolean }; response: boolean };
   /** How see-through the window is (D47). */
   'glass:set': { request: { level: GlassLevel }; response: GlassLevel };
+  /** How large the text and buttons are (D68). */
+  'text-size:set': { request: { size: TextSize }; response: TextSize };
 }
 
 export type Channel = keyof IpcApi;

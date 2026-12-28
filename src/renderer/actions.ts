@@ -297,6 +297,9 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
     async setGlass(level) {
       await change('glass', 'glass:set', { level });
     },
+    async setTextSize(size) {
+      await change('textSize', 'text-size:set', { size });
+    },
     async startHold(minutes) {
       await change('hold', 'hold:start', { minutes });
     },

@@ -1,5 +1,5 @@
 import type { HoldMinutes } from '../shared/hold.js';
-import type { AppChoice, AppState, GlassLevel, NowPlayingView, PlayerAction, PlaylistChoiceView } from '../shared/ipc.js';
+import type { AppChoice, AppState, GlassLevel, NowPlayingView, PlayerAction, PlaylistChoiceView, TextSize } from '../shared/ipc.js';
 import type { SettingKey } from './model.js';
 
 /** Something fetched on demand: shown as a button, "Loading…", the list or an error. */
@@ -10,7 +10,7 @@ export type Loadable<T> =
   | { status: 'failed'; message: string };
 
 /** Where an error from the main process is shown. */
-export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account' | 'hold' | 'startup' | 'notifications' | 'glass' | 'player';
+export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account' | 'hold' | 'startup' | 'notifications' | 'glass' | 'textSize' | 'player';
 
 export type Drafts = {
   newName: string;
@@ -171,6 +171,7 @@ export type Actions = {
   setStartup(on: boolean): void;
   setNotifications(on: boolean): void;
   setGlass(level: GlassLevel): void;
+  setTextSize(size: TextSize): void;
   /** "Keep current music" with a timer, or until turned off (null). */
   startHold(minutes: HoldMinutes): void;
   /** "Let playapp switch again". */

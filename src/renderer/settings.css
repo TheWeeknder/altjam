@@ -309,7 +309,7 @@ label.row {
 .row input[type="text"],
 .row input[type="search"] {
   flex: 1;
-  min-width: 12em;
+  min-width: min(12em, 100%);
 }
 
 .card {
@@ -365,6 +365,7 @@ label.row {
 }
 
 /* One line, cut off with "…". */
+.name > span,
 .grow > span,
 .grow > strong,
 .mini-song strong,
@@ -446,6 +447,7 @@ label.row {
 }
 
 .badge {
+  flex: none;
   font-size: var(--small);
   line-height: 18px;
   font-weight: 400;
@@ -522,12 +524,14 @@ label.row {
 
 .field label {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   align-items: center;
 }
 
+/* In a narrow window the box goes under its label. */
 .field label > span:first-child {
-  flex: 1;
+  flex: 1 1 14em;
 }
 
 .field input {
@@ -1005,8 +1009,9 @@ header.hero {
 
 .picker-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px 16px;
 }
 
 .picker-head input {

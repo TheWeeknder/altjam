@@ -1,11 +1,11 @@
-import { GLASS_LEVELS, type GlassLevel } from '../../shared/ipc.js';
+import { GLASS_LEVELS, type GlassLevel, TEXT_SIZES, type TextSize } from '../../shared/ipc.js';
 import { PROCESS_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
 import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { card, checkboxRow, draftInput, errorFor, muted, pageTitle } from './common.js';
 
-/** The Spotify account, start with Windows, notifications, window glass, timings and the ignore list: one card each (D42). */
+/** The Spotify account, start with Windows, notifications, text size, window glass, timings and the ignore list: one card each (D42). */
 export function settingsPage(ui: Ui, act: Actions): HTMLElement {
   return h(
     'section',
@@ -14,6 +14,7 @@ export function settingsPage(ui: Ui, act: Actions): HTMLElement {
     account(ui, act),
     startup(ui, act),
     notifications(ui, act),
+    textSize(ui, act),
     glass(ui, act),
     timings(ui, act),
     ignoreList(ui, act),
@@ -144,23 +145,34 @@ function notifications(ui: Ui, act: Actions): HTMLElement {
   );
 }
 
+const TEXT_SIZE_NAMES: Record<TextSize, string> = { normal: 'Normal', large: 'Large', extraLarge: 'Extra large' };
 const GLASS_NAMES: Record<GlassLevel, string> = { clear: 'Clear', balanced: 'Balanced', solid: 'Solid' };
+
+/** A few choices as buttons, with the current one marked. */
+function choices<T extends string>(label: string, options: readonly T[], names: Record<T, string>, current: T, pick: (option: T) => void): HTMLElement {
+  return h(
+    'div',
+    { class: 'chips', role: 'group', 'aria-label': label },
+    options.map((option) =>
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(option === current), onclick: () => pick(option) }, names[option]),
+    ),
+  );
+}
+
+function textSize(ui: Ui, act: Actions): HTMLElement {
+  return card(
+    'Text size',
+    'Makes the text and buttons in this window larger.',
+    choices('Text size', TEXT_SIZES, TEXT_SIZE_NAMES, ui.app.textSize, (size) => act.setTextSize(size)),
+    errorFor(ui, 'textSize'),
+  );
+}
 
 function glass(ui: Ui, act: Actions): HTMLElement {
   return card(
     'Window glass',
     'How much of your desktop shows through playapp. Needs Windows 11 with Transparency effects on.',
-    h(
-      'div',
-      { class: 'chips', role: 'group', 'aria-label': 'Window glass' },
-      GLASS_LEVELS.map((level) =>
-        h(
-          'button',
-          { type: 'button', class: 'chip', 'aria-pressed': String(ui.app.glass === level), onclick: () => act.setGlass(level) },
-          GLASS_NAMES[level],
-        ),
-      ),
-    ),
+    choices('Window glass', GLASS_LEVELS, GLASS_NAMES, ui.app.glass, (level) => act.setGlass(level)),
     errorFor(ui, 'glass'),
   );
 }
