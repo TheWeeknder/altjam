@@ -79,7 +79,8 @@ function update(kept: Node, next: Node): void {
     if (kept.nodeValue !== next.nodeValue) kept.nodeValue = next.nodeValue;
     return;
   }
-  for (const name of kept.getAttributeNames()) if (!next.hasAttribute(name)) kept.removeAttribute(name);
+  // `open`: whether a <details> is unfolded is up to the user.
+  for (const name of kept.getAttributeNames()) if (!next.hasAttribute(name) && name !== 'open') kept.removeAttribute(name);
   for (const name of next.getAttributeNames()) {
     const value = next.getAttribute(name) ?? '';
     if (kept.getAttribute(name) !== value) kept.setAttribute(name, value);

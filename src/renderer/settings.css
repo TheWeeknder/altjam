@@ -548,8 +548,18 @@ label.row {
   margin: 2px 0 0;
 }
 
-.fields > button {
-  margin-top: 8px;
+/* The programs that are always ignored, folded (D69). */
+details {
+  margin-top: 16px;
+}
+
+summary {
+  padding: 6px 0;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
 }
 
 /* Sidebar (D42). The page itself scrolls the content; the sidebar stays put beside it. */
@@ -1021,20 +1031,47 @@ header.hero {
 
 /* First-run steps (D35) */
 
-.setup ol {
+.setup {
   display: grid;
-  gap: 6px;
-  margin: 12px 0 0;
-  padding: 0;
+  gap: 14px;
+  margin: 0;
   list-style: none;
 }
 
-.setup li.done {
+.setup li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
   color: var(--text-2);
 }
 
-.setup li.done > span {
+.setup .mark {
+  width: 1em;
+  text-align: center;
+}
+
+.setup .done .mark {
   color: var(--live-text);
+}
+
+.setup .step {
+  flex: 1 1 14em;
+  display: grid;
+}
+
+.setup .next {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.setup .next .muted {
+  font-weight: 400;
+}
+
+/* Get started above a playing song. */
+[data-key="page-setup"]:not(:only-child) {
+  margin-bottom: 40px;
 }
 
 /* Now Playing (D43): the cover is the one big thing on the page. */

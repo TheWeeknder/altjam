@@ -13,7 +13,7 @@ import { SpotifyApi } from './spotify/spotify-fetch.js';
 import { SpotifyProvider } from './spotify/spotify-provider.js';
 import { SafeStorageTokenStore } from './spotify/token-store.js';
 
-const MOCK_STATUS = 'Idle (mock: no Spotify config)';
+const MOCK_STATUS = 'Idle (mock mode)';
 const SIGNING_IN = 'Signing in… (finish in the browser)';
 
 export type Music = {

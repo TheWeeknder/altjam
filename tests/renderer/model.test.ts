@@ -29,6 +29,7 @@ import {
   renameTo,
   reuse,
   selectedAfterChange,
+  setupProfile,
   setupSteps,
   showSetup,
   sortProfiles,
@@ -239,7 +240,7 @@ describe('first-run steps (D35)', () => {
   it('nothing done on a fresh start', () => {
     expect(done(signedOut, [])).toEqual([false, false, false, false]);
     expect(setupSteps(signedOut, []).map((step) => step.label)).toEqual([
-      'Sign in to Spotify (in Settings)',
+      'Sign in to Spotify',
       'Create a profile',
       'Add an app to it',
       'Pick a playlist for it',
@@ -258,7 +259,18 @@ describe('first-run steps (D35)', () => {
   });
 
   it('signing in is not needed in mock mode', () => {
-    expect(setupSteps(mock, [])[0]).toEqual({ label: 'Sign in to Spotify (not needed in mock mode)', done: true });
+    expect(setupSteps(mock, [])[0]).toMatchObject({ label: 'Sign in to Spotify (not needed in mock mode)', done: true });
+  });
+
+  it('offers no second sign-in while the browser has the first one (D69)', () => {
+    expect(setupSteps(signedOut, [])[0]).toMatchObject({ done: false, button: 'Sign in to Spotify' });
+    expect(setupSteps({ mode: 'spotify', status: 'signingIn' }, [])[0]).toMatchObject({ done: false, button: null, help: 'Finish in your browser.' });
+  });
+
+  it('goes on with the profile that has apps, or else the first one (D69)', () => {
+    expect(setupProfile([])).toBeUndefined();
+    expect(setupProfile([profile(1, 'a'), profile(2, 'b')])?.id).toBe(1);
+    expect(setupProfile([profile(1, 'a', [], playlist), profile(2, 'b', ['Code.exe'])])?.id).toBe(2);
   });
 
   it('shows until a profile is active, signed in or not', () => {
@@ -303,7 +315,7 @@ describe('status dot (D42)', () => {
   it('green while playing or running, amber when held, grey when off', () => {
     expect(statusDot({ trayStatus: 'Playing: Focus', hold: off })).toBe('playing');
     expect(statusDot({ trayStatus: 'Idle', hold: off })).toBe('running');
-    expect(statusDot({ trayStatus: 'Idle (mock: no Spotify config)', hold: off })).toBe('running');
+    expect(statusDot({ trayStatus: 'Idle (mock mode)', hold: off })).toBe('running');
     expect(statusDot({ trayStatus: 'Paused by you', hold: off })).toBe('held');
     expect(statusDot({ trayStatus: 'Playing: Focus', hold: { on: true, until: null } })).toBe('held');
     for (const status of ['Signed out', 'Spotify not open', 'Premium required', 'Error (see log)']) {

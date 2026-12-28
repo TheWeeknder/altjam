@@ -79,6 +79,7 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
     showTab(tab) {
       ui.tab = tab;
       ui.error = null;
+      ui.settingsSaved = false;
       render();
       window.scrollTo(0, 0);
     },
@@ -136,6 +137,7 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
         () => invoke('apps:recent', undefined),
         (value) => (ui.recent = value),
       );
+      focus('app-picker'); // when Get started opened it
     },
     async addApp(processName) {
       const profileId = ui.selectedId;
@@ -260,17 +262,22 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
     },
     draftSetting(key, value) {
       ui.settingDrafts[key] = value;
+      if (!ui.settingsSaved) return;
+      ui.settingsSaved = false;
+      render();
     },
     async saveSettings() {
       const { request, errors } = settingsChange(ui.settingDrafts, ui.app.settings);
       ui.settingErrors = errors;
       if (Object.keys(request).length === 0) {
-        if (Object.keys(errors).length === 0) ui.settingDrafts = {};
+        ui.settingsSaved = Object.keys(errors).length === 0;
+        if (ui.settingsSaved) ui.settingDrafts = {};
         render();
         return;
       }
       if (!(await change('settings', 'settings:update', request)).ok) return;
       ui.settingDrafts = {};
+      ui.settingsSaved = true;
       render();
     },
     async ignoreApp(processName) {

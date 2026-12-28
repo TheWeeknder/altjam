@@ -69,7 +69,7 @@ function profileList(ui: Ui, act: Actions, moving: boolean): HTMLElement {
             'button',
             {
               type: 'button',
-              class: profiles.length === 0 ? 'primary new' : 'new',
+              class: 'new',
               'data-key': 'new-profile',
               onclick: () => act.showCreate(true),
             },

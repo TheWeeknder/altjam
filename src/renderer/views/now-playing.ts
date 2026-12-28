@@ -1,16 +1,16 @@
 import type { NowPlayingProblem, NowPlayingView } from '../../shared/ipc.js';
 import { h } from '../dom.js';
-import { clock, findPlaylist, playlistOf, progressAt, type Track } from '../model.js';
+import { clock, findPlaylist, MOCK_NOTE, playlistOf, progressAt, type Track } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, pageTitle, spotifyLogo } from './common.js';
 
 const PROBLEMS: Record<Exclude<NowPlayingProblem, 'signedOut'>, [string, string]> = {
-  mock: ['Mock mode', 'Nothing really plays: there is no Spotify Client ID in .env.'],
+  mock: ['Mock mode', `Here, ${MOCK_NOTE}`],
   premiumRequired: ['Spotify Premium needed', 'Spotify only lets apps control playback for Premium accounts.'],
   notAllowlisted: ['Account not allowed yet', 'This Spotify account must be added to the app in the Spotify developer dashboard.'],
   notAllowedNow: ["Spotify doesn't allow that right now", 'Try again in a moment.'],
   quotaExceeded: ["Spotify's limit is reached", 'It can take a few hours to clear. playapp will try again by itself.'],
-  spotifyNotOpen: ['Spotify isn’t open', 'Open the Spotify app on this PC, then focus one of your profile’s apps.'],
+  spotifyNotOpen: ['Spotify isn’t open', 'Open the Spotify app on this PC. If you stay in your app, playapp tries again for a few minutes.'],
   error: ["Spotify didn't answer as expected", 'Details are in playapp.log. playapp will try again by itself.'],
 };
 
@@ -38,7 +38,7 @@ function emptyState(ui: Ui, view: Exclude<NowPlayingView, Track>, act: Actions):
       ? PROBLEMS[problem]
       : view.kind === 'other'
         ? ['Something other than a song', 'A podcast or an ad is playing in Spotify.']
-        : ['Nothing is playing', 'Focus one of your profile’s apps, or press play in Spotify.'];
+        : ['Nothing is playing', 'Switch to one of your profile’s apps, or press play in Spotify.'];
   return h('div', { class: 'card' }, h('h2', {}, title), h('p', { class: 'lede' }, text));
 }
 

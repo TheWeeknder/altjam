@@ -58,7 +58,12 @@ function timings(ui: Ui, act: Actions): HTMLElement {
           error === undefined ? null : h('p', { class: 'error', role: 'alert', id: errorId }, error),
         );
       }),
-      h('button', { type: 'submit', class: 'primary' }, 'Save timings'),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { type: 'submit' }, 'Save timings'),
+        h('span', { role: 'status' }, ui.settingsSaved ? 'Saved' : ''),
+      ),
     ),
     errorFor(ui, 'settings'),
   );
@@ -69,7 +74,7 @@ function ignoreList(ui: Ui, act: Actions): HTMLElement {
   const { builtIn, explorerOverlays, ownProcess } = ui.app.neutral;
   return card(
     'Ignore list',
-    'Focusing an ignored app never changes the music, and it never cancels a wait.',
+    'Switching to an ignored app never changes the music.',
     ignoredApps.length === 0
       ? muted('Your ignore list is empty.')
       : h(
@@ -96,14 +101,18 @@ function ignoreList(ui: Ui, act: Actions): HTMLElement {
       h('button', { type: 'submit' }, 'Ignore'),
     ),
     errorFor(ui, 'ignored'),
-    h('h3', {}, 'Always ignored'),
-    muted('Windows shell windows and playapp itself. These are built in and can’t be changed.'),
     h(
-      'ul',
-      { class: 'list' },
-      builtIn.map((app) => h('li', {}, h('span', {}, app))),
-      h('li', {}, h('span', {}, `explorer.exe, only these windows: ${explorerOverlays.join(', ')}`)),
-      h('li', {}, h('span', {}, `${ownProcess} (playapp itself)`)),
+      'details',
+      {},
+      h('summary', {}, 'Always ignored'),
+      muted('Parts of Windows and playapp itself. These are built in and can’t be changed.'),
+      h(
+        'ul',
+        { class: 'list' },
+        builtIn.map((app) => h('li', {}, h('span', {}, app))),
+        h('li', {}, h('span', {}, `explorer.exe, only these windows: ${explorerOverlays.join(', ')}`)),
+        h('li', {}, h('span', {}, `${ownProcess} (playapp itself)`)),
+      ),
     ),
   );
 }

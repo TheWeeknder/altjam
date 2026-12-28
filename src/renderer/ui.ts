@@ -53,6 +53,8 @@ export type Ui = {
   /** Typed timings, until saved; a missing key shows the current value. */
   settingDrafts: Partial<Record<SettingKey, string>>;
   settingErrors: Partial<Record<SettingKey, string>>;
+  /** The timings were just saved: "Saved" shows until the next change (D69). */
+  settingsSaved: boolean;
   /** While the volume slider is held, nothing is rendered (which would drop the drag). */
   volumeHeld: boolean;
 };
@@ -89,6 +91,7 @@ export function initialUi(app: AppState, nowPlaying: NowPlayingView): Ui {
     test: idle,
     settingDrafts: {},
     settingErrors: {},
+    settingsSaved: false,
     volumeHeld: false,
   };
 }

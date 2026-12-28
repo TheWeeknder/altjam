@@ -8,7 +8,7 @@ import { clearPlaylists, initialUi, resetEditor } from './ui.js';
 import { nowPlayingPage } from './views/now-playing.js';
 import { profileEditor } from './views/profile-editor.js';
 import { settingsPage } from './views/settings.js';
-import { setupPanel } from './views/setup.js';
+import { setupLeads, setupPanel } from './views/setup.js';
 import { sidebar } from './views/sidebar.js';
 
 const found = document.getElementById('app');
@@ -35,8 +35,10 @@ function render(): void {
       ? settingsPage(ui, act)
       : ui.tab === 'profile' && selected !== undefined
         ? profileEditor(ui, selected, act)
-        : nowPlayingPage(ui, act);
-  patch(root, sidebar(ui, act), h('main', { class: 'content' }, ui.tab === 'now' ? setupPanel(ui) : null, page));
+        : setupLeads(ui)
+          ? null
+          : nowPlayingPage(ui, act);
+  patch(root, sidebar(ui, act), h('main', { class: 'content' }, ui.tab === 'now' ? setupPanel(ui, act) : null, page));
 }
 
 /** Between pushes, the progress bar and time move on their own, without a full render. */

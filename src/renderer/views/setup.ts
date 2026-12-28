@@ -1,21 +1,54 @@
 import { h } from '../dom.js';
-import { setupSteps, showSetup } from '../model.js';
-import type { Ui } from '../ui.js';
+import { MOCK_NOTE, setupProfile, setupSteps, showSetup, type SetupStep } from '../model.js';
+import type { Actions, Ui } from '../ui.js';
+import { errorFor, muted, pageTitle } from './common.js';
 
-/** First-run steps (D35) at the top of Now Playing, until a profile is active. */
-export function setupPanel(ui: Ui): HTMLElement | null {
+/** Whether Get started takes the place of Now playing (D69): not when a song or a real problem has to show. */
+export function setupLeads(ui: Ui): boolean {
+  const view = ui.nowPlaying;
+  const nothingToShow = view.kind === 'nothing' || (view.kind === 'unavailable' && (view.problem === 'signedOut' || view.problem === 'mock'));
+  return showSetup(ui.app.profiles) && nothingToShow;
+}
+
+/** First-run steps (D35), until a profile is active. The next one has its button (D69). */
+export function setupPanel(ui: Ui, act: Actions): HTMLElement | null {
   const { account, profiles } = ui.app;
   if (!showSetup(profiles)) return null;
+  const steps = setupSteps(account, profiles);
+  const next = steps.find((step) => !step.done);
   return h(
-    'div',
-    { class: 'card setup' },
-    h('h2', {}, 'Get started'),
-    h(
-      'ol',
-      {},
-      setupSteps(account, profiles).map((step) =>
-        h('li', { class: step.done ? 'done' : null }, h('span', { 'aria-hidden': 'true' }, step.done ? '✓ ' : '○ '), step.label),
-      ),
-    ),
+    'section',
+    { class: 'page now empty', 'data-key': 'page-setup' },
+    setupLeads(ui) ? pageTitle('Get started') : h('h2', {}, 'Get started'),
+    h('p', { class: 'lede' }, 'playapp plays the right playlist for the app you’re using. Set it up in four steps.'),
+    h('ol', { class: 'card setup' }, steps.map((step) => setupStep(ui, step, step === next, act))),
+    account.mode === 'mock' ? muted(`Mock mode: ${MOCK_NOTE}`) : null,
   );
+}
+
+function setupStep(ui: Ui, step: SetupStep, isNext: boolean, act: Actions): HTMLElement {
+  const started = step.action === 'newProfile' && ui.creating; // its name field is open in the sidebar
+  return h(
+    'li',
+    { class: step.done ? 'done' : isNext ? 'next' : null },
+    h('span', { class: 'mark', 'aria-hidden': 'true' }, step.done ? '✓' : '○'),
+    h(
+      'span',
+      { class: 'step' },
+      h('span', {}, step.done ? h('span', { class: 'sr' }, 'Done: ') : null, step.label),
+      isNext ? h('span', { class: 'muted' }, step.help) : null,
+      isNext && step.action === 'signIn' ? errorFor(ui, 'account') : null,
+    ),
+    isNext && step.button !== null && !started
+      ? h('button', { type: 'button', class: 'primary', 'data-key': 'setup-next', onclick: () => start(ui, step, act) }, step.button)
+      : null,
+  );
+}
+
+function start(ui: Ui, step: SetupStep, act: Actions): void {
+  if (step.action === 'signIn') return act.signIn();
+  if (step.action === 'newProfile') return act.showCreate(true);
+  act.open(setupProfile(ui.app.profiles)?.id ?? null);
+  if (step.action === 'addApps') act.showAppPicker(true);
+  else act.showPicker(true);
 }

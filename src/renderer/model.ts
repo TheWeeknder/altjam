@@ -237,10 +237,14 @@ export function settingsChange(
   return Object.keys(errors).length > 0 ? { request: {}, errors } : { request, errors };
 }
 
+/** What mock mode is, for people who try or develop playapp without Spotify (D69). */
+export const MOCK_NOTE =
+  'switching works, but nothing really plays. To use your own Spotify, see “With your own Spotify” in the README.';
+
 export function accountText(account: AccountView): string {
   switch (account.status) {
     case 'mock':
-      return 'Mock mode: there is no Spotify Client ID in .env, so playback is simulated.';
+      return `Mock mode: ${MOCK_NOTE}`;
     case 'signedOut':
       return 'Signed out of Spotify.';
     case 'signingIn':
@@ -250,19 +254,53 @@ export function accountText(account: AccountView): string {
   }
 }
 
-export type SetupStep = { label: string; done: boolean };
+/** `button` and `help` show on the next step only (D69); no button while the browser has the sign-in. */
+export type SetupStep = {
+  label: string;
+  done: boolean;
+  action: 'signIn' | 'newProfile' | 'addApps' | 'choosePlaylist';
+  button: string | null;
+  help: string;
+};
 
 /** First-run steps (D35), shown while no profile is active. */
 export function setupSteps(account: AccountView, profiles: readonly ProfileView[]): SetupStep[] {
+  const signingIn = account.status === 'signingIn';
   return [
     {
-      label: account.mode === 'mock' ? 'Sign in to Spotify (not needed in mock mode)' : 'Sign in to Spotify (in Settings)',
+      label: account.mode === 'mock' ? 'Sign in to Spotify (not needed in mock mode)' : 'Sign in to Spotify',
       done: account.status === 'signedIn' || account.status === 'mock',
+      action: 'signIn',
+      button: signingIn ? null : 'Sign in to Spotify',
+      help: signingIn ? 'Finish in your browser.' : 'Your browser opens. Click Agree there, then come back.',
     },
-    { label: 'Create a profile', done: profiles.length > 0 },
-    { label: 'Add an app to it', done: profiles.some((p) => p.apps.length > 0) },
-    { label: 'Pick a playlist for it', done: profiles.some((p) => p.active) },
+    {
+      label: 'Create a profile',
+      done: profiles.length > 0,
+      action: 'newProfile',
+      button: 'New profile',
+      help: 'Name it after something you do, such as Focus or Gaming.',
+    },
+    {
+      label: 'Add an app to it',
+      done: profiles.some((p) => p.apps.length > 0),
+      action: 'addApps',
+      button: 'Add apps',
+      help: 'The music starts when one of these apps is in front.',
+    },
+    {
+      label: 'Pick a playlist for it',
+      done: profiles.some((p) => p.active),
+      action: 'choosePlaylist',
+      button: 'Choose a playlist',
+      help: 'Then switch to the app and wait a few seconds.',
+    },
   ];
+}
+
+/** The profile the steps go on with: one that has apps already, or else the first. */
+export function setupProfile(profiles: readonly ProfileView[]): ProfileView | undefined {
+  return profiles.find((p) => p.apps.length > 0) ?? profiles[0];
 }
 
 /** The steps stay until a profile is active (D24): then playapp can switch music. */
