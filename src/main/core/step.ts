@@ -57,7 +57,11 @@ function fireDueDeadlines(state: State, now: number, config: Config, effects: Ef
         state = withDeadline({ ...state, candidate: null });
         continue;
       }
-      effects.push({ type: 'play', profileId: profile.id, playlistId: profile.playlistId });
+      effects.push(
+        profile.playlistId === null
+          ? { type: 'pause', profileId: profile.id }
+          : { type: 'play', profileId: profile.id, playlistId: profile.playlistId },
+      );
       state = withDeadline({
         ...state,
         currentProfileId: profile.id,
@@ -84,10 +88,12 @@ function applyInput(state: State, input: Input, config: Config): State {
       if (isNeutral(input, config) || input.kind === 'none') return next;
       // The desktop (D48) counts as no app: a pending switch is dropped and the music stays.
       // focusedApp stays null too, so a config change can't map it to explorer.exe's profile.
-      if (isDesktop(input)) return reevaluate({ ...next, focusedApp: null, focusedProfileId: null }, input.timestamp, config);
+      if (isDesktop(input)) {
+        return reevaluate({ ...leaveQuiet(next, null), focusedApp: null, focusedProfileId: null }, input.timestamp, config);
+      }
       const focusedApp = appKey(input.processName);
       const focusedProfileId = config.profileByApp.get(focusedApp) ?? null;
-      return reevaluate({ ...next, focusedApp, focusedProfileId }, input.timestamp, config);
+      return reevaluate({ ...leaveQuiet(next, focusedProfileId), focusedApp, focusedProfileId }, input.timestamp, config);
     }
     case 'manualOverride':
       // Pause auto-switching (a second override restarts the pause). Any pending candidate is dropped.
@@ -133,6 +139,15 @@ function applyInput(state: State, input: Input, config: Config): State {
     case 'configChanged':
       return applyConfigChange(state, input.timestamp, config, input.pauseDeltaMs ?? 0);
   }
+}
+
+/**
+ * A quiet profile (D65) counts as current only while its app is in front. Nothing of ours plays, so
+ * the next playlist waits the enter dwell, and coming back pauses again if music was started meanwhile.
+ */
+function leaveQuiet(state: State, focusedProfileId: string | null): State {
+  const quiet = state.currentProfileId !== null && state.currentPlaylistId === null;
+  return quiet && focusedProfileId !== state.currentProfileId ? { ...state, currentProfileId: null } : state;
 }
 
 /** The next try of the play that just failed (D64), or null: no tries left, or its app isn't in front any more. */

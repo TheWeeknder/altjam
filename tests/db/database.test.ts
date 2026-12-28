@@ -147,6 +147,22 @@ describe('migration 3: official app names (D52)', () => {
   });
 });
 
+describe('migration 4: quiet profiles (D65)', () => {
+  it('keeps the profiles and playlists of a version-3 database, none of them quiet, and saves a copy first', () => {
+    const file = tempFile();
+    const old = openDb(file, MIGRATIONS.slice(0, 3));
+    old.run("INSERT INTO profiles (name, created_at) VALUES ('Focus', 5)");
+    old.run("INSERT INTO profile_playlists (profile_id, uri) VALUES (1, 'mock:focus')");
+    old.close();
+
+    const db = openDb(file);
+    expect(db.all('SELECT id, name, created_at, quiet FROM profiles')).toEqual([{ id: 1, name: 'Focus', created_at: 5, quiet: 0 }]);
+    expect(db.all('SELECT uri FROM profile_playlists')).toEqual([{ uri: 'mock:focus' }]);
+    expect(() => db.run('UPDATE profiles SET quiet = 2')).toThrow(/CHECK/);
+    expect(existsSync(`${file}.bak-v3`)).toBe(true);
+  });
+});
+
 describe('Db.transaction', () => {
   it('commits on success and rolls back on an error', () => {
     const db = openDb(':memory:');

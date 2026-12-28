@@ -71,6 +71,13 @@ export const MIGRATIONS: readonly Migration[] = [
         CHECK (display_name IS NULL OR length(display_name) BETWEEN 1 AND 100);
     `,
   },
+  {
+    version: 4,
+    // D65: a quiet profile pauses the music instead of playing its playlist, which stays saved.
+    sql: `
+      ALTER TABLE profiles ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1));
+    `,
+  },
 ];
 
 /**

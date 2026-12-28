@@ -445,6 +445,70 @@ describe('SpotifyProvider: a playlist goes on where it was left (D63)', () => {
   });
 });
 
+describe('SpotifyProvider.pause, for a quiet profile (D65)', () => {
+  const PAUSE = 'PUT /me/player/pause';
+  const PLAY = 'PUT /me/player/play';
+  /** FOCUS was started by playapp; then the player answers `states` in turn. */
+  async function playing(states: Reply[], routes: Record<string, Reply[]> = {}) {
+    const s = setup({ 'GET /me/player': [player(OTHER, true), ...states], [PLAY]: [noContent, noContent], [PAUSE]: [noContent], ...routes });
+    expect(await play(s.provider)).toEqual({ outcome: 'ok' });
+    s.requests.length = 0;
+    return s;
+  }
+
+  it('pauses what is playing (2 calls)', async () => {
+    const { provider, requests } = await playing([player(FOCUS, true)]);
+    expect(await provider.pause()).toEqual({ outcome: 'ok' });
+    expect(requests).toEqual(['GET /me/player', PAUSE]);
+  });
+
+  it.each<[string, Reply]>([
+    ['the music is paused already', player(FOCUS, false)],
+    ['Spotify is closed', noContent],
+  ])('sends nothing when %s (1 call)', async (_, state) => {
+    const { provider, requests } = await playing([state]);
+    expect(await provider.pause()).toEqual({ outcome: 'ok' });
+    expect(requests).toEqual(['GET /me/player']);
+  });
+
+  it('fails when Spotify disallows it, or when signed out', async () => {
+    const { provider } = await playing([player(FOCUS, true, { pausing: true })]);
+    expect(await provider.pause()).toMatchObject({ outcome: 'failed', reason: 'notAllowedNow' });
+    expect(await setup({}, null).provider.pause()).toMatchObject({ outcome: 'failed', reason: 'signedOut' });
+  });
+
+  it("the next play isn't taken for the user's own pause: the same playlist resumes", async () => {
+    const { provider, requests } = await playing([player(FOCUS, true), player(FOCUS, false)]);
+    await provider.pause();
+    expect(await play(provider)).toEqual({ outcome: 'ok' });
+    expect(requests.at(-1)).toBe(PLAY); // no body: goes on where it was
+  });
+
+  it('...and another playlist starts', async () => {
+    const { provider, requests } = await playing([player(FOCUS, true), player(FOCUS, false)]);
+    await provider.pause();
+    expect(await provider.play(OTHER, { force: false })).toEqual({ outcome: 'ok' });
+    expect(requests.at(-1)).toBe(`${PLAY} ${JSON.stringify({ context_uri: OTHER })}`);
+  });
+
+  it.each<[string, Reply[]]>([
+    ['paused the music before the call', [player(FOCUS, false), player(FOCUS, false)]],
+    ['started other music during it', [player(FOCUS, true), player(OTHER, true)]],
+    ['started other music during it, and paused that', [player(FOCUS, true), player(OTHER, false)]],
+  ])('still sees that the user %s', async (_, states) => {
+    const { provider } = await playing(states);
+    await provider.pause();
+    expect(await play(provider)).toEqual({ outcome: 'overridden' });
+  });
+
+  it('counts only until the next play: pausing by hand after it is the user again', async () => {
+    const { provider } = await playing([player(FOCUS, true), player(FOCUS, false), player(FOCUS, false)]);
+    await provider.pause();
+    await play(provider);
+    expect(await play(provider)).toEqual({ outcome: 'overridden' });
+  });
+});
+
 describe('SpotifyProvider.listPlaylists', () => {
   const pl = (id: string, name: string, total?: number) => ({
     id,

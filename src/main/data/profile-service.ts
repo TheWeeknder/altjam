@@ -118,6 +118,15 @@ export class ProfileService {
     });
   }
 
+  /** A quiet profile pauses the music instead of playing its playlist, which is kept (D65). */
+  setQuiet(id: number, quiet: boolean): ProfileSummary {
+    return this.config.change(() => {
+      this.requireProfile(id);
+      this.store.profiles.setQuiet(id, quiet);
+      return this.summary(id);
+    });
+  }
+
   /** Updates cached playlist names after the picker loaded the user's playlists. No config change. */
   refreshPlaylistNames(playlists: readonly { uri: string; name: string }[]): number {
     return this.store.transaction(() =>

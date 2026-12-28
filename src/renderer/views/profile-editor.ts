@@ -15,10 +15,11 @@ import {
   pageOf,
   playlistDetails,
   playlistLabel,
+  playlistOf,
   profileSummary,
 } from '../model.js';
 import type { Actions, Loadable, Ui } from '../ui.js';
-import { art, card, draftInput, equalizer, errorFor, muted, spotifyLogo } from './common.js';
+import { art, card, checkboxRow, draftInput, equalizer, errorFor, muted, spotifyLogo } from './common.js';
 
 /** One profile (D42): a header with its cover and status, then cards for its apps and playlist. */
 export function profileEditor(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
@@ -36,11 +37,12 @@ export function profileEditor(ui: Ui, profile: ProfileView, act: Actions): HTMLE
 
 function header(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   const playing = ui.app.playingProfileId === profile.id;
+  const playlist = playlistOf(profile);
   const [pill, pillClass] = playing ? ['Playing', 'pill live'] : profile.active ? ['Active', 'pill'] : ['Inactive', 'pill off'];
   return h(
     'header',
     { class: 'hero' },
-    art(profile.playlist === null ? null : ui.covers[profile.playlist.uri], 'hero', profile.name),
+    art(playlist === null ? null : ui.covers[playlist.uri], 'hero', profile.name),
     h(
       'div',
       { class: 'hero-text' },
@@ -79,7 +81,9 @@ function renameForm(ui: Ui, act: Actions): HTMLElement {
 function appsCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   return card(
     'Apps',
-    'When one of these apps is in front, this profile’s playlist plays.',
+    profile.quiet
+      ? 'When one of these apps is in front, the music pauses.'
+      : 'When one of these apps is in front, this profile’s playlist plays.',
     profile.apps.length === 0
       ? muted('No apps yet.')
       : h(
@@ -214,9 +218,19 @@ function candidateList(items: Candidate[], act: Actions): HTMLElement {
 function playlistCard(ui: Ui, profile: ProfileView, act: Actions): HTMLElement {
   const current = profile.playlist;
   const choice = current === null ? undefined : findPlaylist(ui.playlists, current.uri);
+  const quiet = checkboxRow('Pause the music instead', profile.quiet, (on) => act.setQuiet(on));
+  if (profile.quiet) {
+    return card(
+      'Playlist',
+      'For calls and videos. The music starts again when you go to an app with a playlist.',
+      quiet,
+      errorFor(ui, 'playlist'),
+    );
+  }
   return card(
     'Playlist',
     'What plays when one of this profile’s apps is in front.',
+    quiet,
     current === null
       ? muted('No playlist yet.')
       : h(

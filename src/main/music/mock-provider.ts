@@ -20,6 +20,11 @@ export class MockProvider implements MusicProvider, PlaylistSource {
     return { outcome: 'ok' };
   }
 
+  async pause(): Promise<PlayResult> {
+    this.log('[mock] would pause');
+    return { outcome: 'ok' };
+  }
+
   async listPlaylists(): Promise<PlaylistListResult> {
     return { ok: true, playlists: MOCK_PLAYLISTS.map((p) => ({ ...p, cover: null })) }; // no covers: placeholders show
   }

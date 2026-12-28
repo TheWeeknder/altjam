@@ -31,4 +31,6 @@ export interface MusicProvider {
   readonly name: string;
   /** `force` skips the manual-override check once (after "Resume switching"). */
   play(playlistUri: string, options: { force: boolean }): Promise<PlayResult>;
+  /** For a quiet profile (D65): pauses whatever is playing. 'ok' too when nothing was. */
+  pause(): Promise<PlayResult>;
 }

@@ -6,18 +6,23 @@ import { TEST_PROFILES } from './helpers/profiles.js';
 
 // synthetic: random input sequences. Short timings so deadlines fire often.
 const timings = { enterDwellMs: 1_000, leaveDwellMs: 3_000, manualOverrideMs: 5_000, ownProcess: 'electron.exe' };
-const config = createConfig({ profiles: TEST_PROFILES, ...timings });
+const PROFILES = [...TEST_PROFILES, { id: 'calls', playlistId: null, apps: ['Zoom.exe'] }]; // 'calls' is quiet (D65)
+const config = createConfig({ profiles: PROFILES, ...timings });
 
 // Edited configs that a random configChanged input switches to (D23).
 const CONFIGS: Config[] = [
   config,
-  createConfig({ profiles: TEST_PROFILES.filter((p) => p.id !== 'focus'), ...timings }), // deleted
+  createConfig({ profiles: PROFILES.filter((p) => p.id !== 'focus'), ...timings }), // deleted
   createConfig({
-    profiles: TEST_PROFILES.map((p) => (p.id === 'focus' ? { ...p, playlistId: 'pl-focus-2' } : p)),
+    profiles: PROFILES.map((p) => (p.id === 'focus' ? { ...p, playlistId: 'pl-focus-2' } : p)),
     ...timings,
   }), // new playlist
   createConfig({
-    profiles: TEST_PROFILES.map((p) =>
+    profiles: PROFILES.map((p) => (p.id === 'focus' ? { ...p, playlistId: null } : p)),
+    ...timings,
+  }), // focus turned quiet (D65)
+  createConfig({
+    profiles: PROFILES.map((p) =>
       p.id === 'focus' ? { ...p, apps: ['WindowsTerminal.exe'] } : p.id === 'gaming' ? { ...p, apps: [...p.apps, 'Code.exe'] } : p,
     ),
     ...timings,
@@ -28,7 +33,7 @@ const CONFIGS: Config[] = [
 const APPS = [
   'Code.exe', 'code.exe', 'WindowsTerminal.exe', 'RobloxPlayerBeta.exe', 'ms-teams.exe',
   'Slack.exe', 'Notepad.exe', 'Spotify.exe', 'SearchHost.exe', 'LockApp.exe', 'explorer.exe',
-  'ShellExperienceHost.exe', 'ShellHost.exe', 'electron.exe',
+  'ShellExperienceHost.exe', 'ShellHost.exe', 'electron.exe', 'Zoom.exe',
 ];
 const EXPLORER_TITLES = ['', 'Task Switching', 'TaskbarExtendedUIFlyout', 'UnlockingWindow', 'Downloads'];
 const KINDS: Input['kind'][] = [
@@ -36,7 +41,7 @@ const KINDS: Input['kind'][] = [
   'hold', 'release',
 ];
 const HOLD_DURATIONS = [null, 2_000, 10_000]; // short, so holds end often
-const PROFILE_IDS = ['focus', 'gaming', 'productivity'];
+const PROFILE_IDS = ['focus', 'gaming', 'productivity', 'calls'];
 const OUTCOMES: PlayOutcome[] = ['ok', 'overridden', 'notOpen', 'failed'];
 
 /** Small seeded random generator (mulberry32), so every run tests the same sequences. */
@@ -82,16 +87,21 @@ describe('property: random input sequences', () => {
         if (state.hold !== null && (state.hold.until === null || state.hold.until > time)) expect(effects).toEqual([]);
 
         let playing = state.currentProfileId;
+        let playlist = state.currentPlaylistId;
         for (const effect of effects) {
           expect(effect.profileId).not.toBe(playing);
-          expect(active.profiles.find((p) => p.id === effect.profileId)?.playlistId).toBe(effect.playlistId);
+          playlist = effect.type === 'play' ? effect.playlistId : null; // null: a quiet profile only pauses (D65)
+          expect(active.profiles.find((p) => p.id === effect.profileId)?.playlistId).toBe(playlist);
           playing = effect.profileId;
         }
+        // A quiet profile is forgotten when its app leaves the front (D65).
+        if (input.kind === 'focus' && playing !== null && playlist === null && next.focusedProfileId !== playing) playing = null;
         // A failed or overridden playResult, or a config edit (D23), may reset it to null; nothing else changes it.
         if ((input.kind === 'playResult' || input.kind === 'configChanged') && next.currentProfileId === null) {
           playing = null;
         }
         expect(next.currentProfileId).toBe(playing);
+        if (playing !== null) expect(next.currentPlaylistId).toBe(playlist);
         if (next.nextDeadline !== null) expect(next.nextDeadline).toBeGreaterThanOrEqual(timestamp);
 
         state = next;

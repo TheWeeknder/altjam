@@ -2,9 +2,9 @@ import { createConfig } from '../core/config.js';
 import type { Config, ProfileConfig } from '../core/types.js';
 import type { ProfileRecord, Store } from './repositories.js';
 
-/** A profile takes part in switching only once it has at least one app and a playlist (D24). */
+/** A profile takes part in switching only once it has at least one app, and a playlist or is quiet (D24, D65). */
 export function isActive(profile: ProfileRecord): boolean {
-  return profile.apps.length > 0 && profile.playlist !== null;
+  return profile.apps.length > 0 && (profile.quiet || profile.playlist !== null);
 }
 
 /** The core's id for a database profile. Database ids are never reused (D29). */
@@ -29,7 +29,7 @@ export class ConfigService {
     const profiles: ProfileConfig[] = this.store.profiles
       .list()
       .filter(isActive)
-      .map((p) => ({ id: coreProfileId(p.id), playlistId: p.playlist?.uri ?? '', apps: p.apps }));
+      .map((p) => ({ id: coreProfileId(p.id), playlistId: p.quiet ? null : (p.playlist?.uri ?? ''), apps: p.apps }));
     return createConfig({
       profiles,
       enterDwellMs: settings.enterDwellMs,

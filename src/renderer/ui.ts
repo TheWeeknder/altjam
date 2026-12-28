@@ -147,6 +147,8 @@ export type Actions = {
   loadPlaylists(fresh?: boolean): void;
   /** Without arguments: the pasted link or URI. */
   setPlaylist(choice?: PlaylistChoiceView): void;
+  /** A quiet profile pauses the music instead of playing its playlist (D65). */
+  setQuiet(on: boolean): void;
   /** "Open Spotify": the playlist in the Spotify app (D41). */
   openPlaylist(uri: string): void;
   /** Now Playing's buttons (D43). */

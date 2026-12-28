@@ -14,7 +14,7 @@ import type {
 } from '../shared/ipc.js';
 import { rangeText, TIMING_RULES, type TimingRule } from '../shared/limits.js';
 import { plural } from '../shared/plural.js';
-import { FAIL_STATUS, PAUSED_BY_YOU, PLAYING } from '../shared/status.js';
+import { FAIL_STATUS, PAUSED_BY_YOU, PLAYING, QUIET } from '../shared/status.js';
 import { webAppBrowser } from '../shared/web-app.js';
 import type { Loadable } from './ui.js';
 
@@ -30,10 +30,16 @@ export function sortProfiles(profiles: readonly ProfileView[]): ProfileView[] {
 
 /** Why a profile is inactive (D24), or null when it's active. */
 export function inactiveReason(profile: ProfileView): string | null {
-  if (profile.apps.length === 0 && profile.playlist === null) return 'Add an app and pick a playlist to turn it on.';
+  const noMusic = profile.playlist === null && !profile.quiet;
+  if (profile.apps.length === 0 && noMusic) return 'Add an app and pick a playlist to turn it on.';
   if (profile.apps.length === 0) return 'Add an app to turn it on.';
-  if (profile.playlist === null) return 'Pick a playlist to turn it on.';
+  if (noMusic) return 'Pick a playlist to turn it on.';
   return null;
+}
+
+/** The playlist a profile plays: none while it's quiet (D65), though the saved one is kept. */
+export function playlistOf(profile: ProfileView): ProfileView['playlist'] {
+  return profile.quiet ? null : profile.playlist;
 }
 
 /** The cached name, or the URI when the name isn't known yet. */
@@ -42,9 +48,9 @@ export function playlistLabel(playlist: ProfileView['playlist']): string {
   return playlist.name ?? playlist.uri;
 }
 
-/** One line for the profile list, e.g. "2 apps · Deep work". */
+/** One line for the profile list, e.g. "2 apps · Deep work", or "2 apps · Pauses music" for a quiet one. */
 export function profileSummary(profile: ProfileView): string {
-  return `${plural(profile.apps.length, 'app')} · ${playlistLabel(profile.playlist)}`;
+  return `${plural(profile.apps.length, 'app')} · ${profile.quiet ? 'Pauses music' : playlistLabel(profile.playlist)}`;
 }
 
 export type CandidateState =
@@ -280,14 +286,14 @@ export const OTHER_ACCOUNT_NOTE =
 
 /**
  * The status dot under the playapp name (D42): playing (green, moving), running (green),
- * held (amber: "Keep current music" or "Paused by you") or off (grey: signed out or a problem).
+ * held (amber: "Keep current music", "Paused by you" or a quiet profile) or off (grey: signed out or a problem).
  */
 export type StatusDot = 'playing' | 'running' | 'held' | 'off';
 
 const OFF_STATUSES = new Set(Object.values(FAIL_STATUS));
 
 export function statusDot(app: Pick<AppState, 'trayStatus' | 'hold'>): StatusDot {
-  if (app.hold.on || app.trayStatus === PAUSED_BY_YOU) return 'held';
+  if (app.hold.on || app.trayStatus === PAUSED_BY_YOU || app.trayStatus.startsWith(QUIET)) return 'held';
   if (app.trayStatus.startsWith(PLAYING)) return 'playing';
   if (OFF_STATUSES.has(app.trayStatus)) return 'off';
   return 'running';

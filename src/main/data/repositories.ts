@@ -16,6 +16,8 @@ export type ProfileRecord = {
   /** Official names of the apps that have one, by process name as in `apps` (D52). Never logged. */
   appNames: Record<string, string>;
   playlist: PlaylistRecord | null;
+  /** Its apps pause the music (D65). The playlist is kept for when this is turned off. */
+  quiet: boolean;
 };
 
 export type SettingsRecord = {
@@ -43,6 +45,7 @@ export interface ProfileRepository {
   ownerOfApp(processName: string): number | null;
   /** Sets or replaces the profile's one playlist. */
   setPlaylist(id: number, playlist: PlaylistRecord): void;
+  setQuiet(id: number, quiet: boolean): void;
   /** Refreshes the cached name for every profile using `uri`. Returns how many rows changed. */
   refreshPlaylistName(uri: string, name: string): number;
 }

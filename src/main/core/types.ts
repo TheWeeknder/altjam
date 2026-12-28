@@ -23,10 +23,11 @@ export type Input =
  */
 export type PlayOutcome = 'ok' | 'overridden' | 'notOpen' | 'failed';
 
-/** What step() asks the outside world to do. */
-export type Effect = { type: 'play'; profileId: string; playlistId: string };
+/** What step() asks the outside world to do. 'pause' is for a quiet profile (D65). */
+export type Effect = { type: 'play'; profileId: string; playlistId: string } | { type: 'pause'; profileId: string };
 
-export type ProfileConfig = { id: string; playlistId: string; apps: string[] };
+/** `playlistId` is null for a quiet profile: its apps pause the music (D65). */
+export type ProfileConfig = { id: string; playlistId: string | null; apps: string[] };
 
 /** Validated config, built by createConfig(). */
 export type Config = {
@@ -50,8 +51,8 @@ export type Candidate = { profileId: string; deadline: number; retry?: number };
 
 /** Plain data only. Titles are never stored here. */
 export type State = {
-  currentProfileId: string | null; // whose playlist is playing (null = nothing yet)
-  currentPlaylistId: string | null; // the playlist sent for currentProfileId (null when that is null)
+  currentProfileId: string | null; // whose playlist is playing, or the quiet profile in front (null = nothing yet)
+  currentPlaylistId: string | null; // the playlist sent for currentProfileId (null for a quiet one, or when that is null)
   focusedApp: string | null; // lower-case process name of the last non-neutral focus (never a title)
   focusedProfileId: string | null; // profile of the last non-neutral focus (null = unlinked or unknown)
   candidate: Candidate | null;

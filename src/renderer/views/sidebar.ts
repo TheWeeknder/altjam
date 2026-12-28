@@ -1,6 +1,6 @@
 import { PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { h, submit } from '../dom.js';
-import { miniPlayerShown, musicMoving, profileSummary, progressAt, sortProfiles, statusDot, type Track } from '../model.js';
+import { miniPlayerShown, musicMoving, playlistOf, profileSummary, progressAt, sortProfiles, statusDot, type Track } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { art, draftInput, equalizer, errorFor, spotifyLogo } from './common.js';
 import { holdCard } from './hold.js';
@@ -68,6 +68,7 @@ function profileList(ui: Ui, act: Actions, moving: boolean): HTMLElement {
     errorFor(ui, 'create'),
     sortProfiles(ui.app.profiles).map((p) => {
       const playing = ui.app.playingProfileId === p.id;
+      const playlist = playlistOf(p);
       return h(
         'button',
         {
@@ -76,7 +77,7 @@ function profileList(ui: Ui, act: Actions, moving: boolean): HTMLElement {
           'aria-current': p.id === open ? 'page' : null,
           onclick: () => act.open(p.id),
         },
-        art(p.playlist === null ? null : ui.covers[p.playlist.uri], 'thumb', p.name),
+        art(playlist === null ? null : ui.covers[playlist.uri], 'thumb', p.name),
         h(
           'span',
           { class: 'grow' },

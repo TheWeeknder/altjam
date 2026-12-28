@@ -24,6 +24,7 @@ import {
   averageColour,
   miniPlayerShown,
   playlistLabel,
+  playlistOf,
   profileSummary,
   renameTo,
   selectedAfterChange,
@@ -40,6 +41,7 @@ const profile = (id: number, name: string, apps: string[] = [], playlist: Profil
   apps,
   appNames: {},
   playlist,
+  quiet: false,
   active: apps.length > 0 && playlist !== null,
 });
 
@@ -306,6 +308,28 @@ describe('status dot (D42)', () => {
     for (const status of ['Signed out', 'Spotify not open', 'Premium required', 'Error (see log)']) {
       expect(statusDot({ trayStatus: status, hold: off })).toBe('off');
     }
+  });
+});
+
+describe('quiet profiles (D65)', () => {
+  const saved = { uri: 'mock:focus', name: 'Deep work' };
+  const quiet = (apps: string[], playlist: ProfileView['playlist'] = null) => ({ ...profile(1, 'Calls', apps, playlist), quiet: true });
+
+  it('need an app but no playlist', () => {
+    expect(inactiveReason(quiet([]))).toBe('Add an app to turn it on.');
+    expect(inactiveReason(quiet(['ms-teams.exe']))).toBeNull();
+  });
+
+  it("say what they do, and don't play or show a playlist that is still saved", () => {
+    expect(profileSummary(quiet(['ms-teams.exe'], saved))).toBe('1 app · Pauses music');
+    expect(playlistOf(quiet(['ms-teams.exe'], saved))).toBeNull();
+    expect(playlistOf(profile(1, 'Focus', [], saved))).toEqual(saved);
+  });
+
+  it('make the dot amber, and the bars stand still', () => {
+    const app = { trayStatus: 'Quiet: Calls', hold: { on: false } as const };
+    expect(statusDot(app)).toBe('held');
+    expect(musicMoving(app, { kind: 'nothing' })).toBe(false);
   });
 });
 

@@ -47,6 +47,28 @@ function focusProfile() {
   return p;
 }
 
+describe('ProfileService.setQuiet (D65)', () => {
+  it('a quiet profile is active with only an app, and the config has no playlist for it', () => {
+    const p = profiles.create('Calls');
+    expect(profiles.setQuiet(p.id, true)).toMatchObject({ quiet: true, active: false });
+    expect(profiles.addApp(p.id, 'ms-teams.exe').active).toBe(true);
+    expect(configs.at(-1)?.profiles).toEqual([{ id: String(p.id), playlistId: null, apps: ['ms-teams.exe'] }]);
+  });
+
+  it('keeps the playlist for when it is turned off again', () => {
+    const p = focusProfile();
+    expect(profiles.setQuiet(p.id, true)).toMatchObject({ quiet: true, active: true, playlist: { uri: URI } });
+    expect(configs.at(-1)?.profiles[0]?.playlistId).toBeNull();
+    expect(profiles.setQuiet(p.id, false)).toMatchObject({ quiet: false, active: true });
+    expect(configs.at(-1)?.profiles[0]?.playlistId).toBe(URI);
+    expect(profiles.list()[0]?.quiet).toBe(false);
+  });
+
+  it('refuses a profile that no longer exists', () => {
+    expect(errorOf(() => profiles.setQuiet(99, true))).toMatchObject({ code: 'notFound' });
+  });
+});
+
 describe('ProfileService', () => {
   it('a profile is inactive until it has an app and a playlist (D24); the config only has active ones', () => {
     const p = profiles.create('  Focus  ');

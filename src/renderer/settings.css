@@ -952,6 +952,11 @@ header.hero {
   border-radius: 12px;
 }
 
+/* Under the "Pause the music instead" checkbox (D65). */
+.row + .current {
+  margin-top: 12px;
+}
+
 .picker {
   margin-top: 16px;
   padding-top: 8px;

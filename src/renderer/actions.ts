@@ -1,6 +1,6 @@
 import type { Channel, PlaylistChoiceView, ProfileView, Request, Response, Result } from '../shared/ipc.js';
 import { invoke } from './invoke.js';
-import { findPlaylist, renameTo, settingsChange } from './model.js';
+import { findPlaylist, playlistOf, renameTo, settingsChange } from './model.js';
 import { type Actions, closeAppPicker, type Loadable, resetEditor, type Scope, type Ui } from './ui.js';
 
 /**
@@ -61,7 +61,8 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
     /** The length of the open profile's playlist only (D59). The main process reads each one once. */
     loadLength() {
       const { lengths } = ui;
-      const uri = selected()?.playlist?.uri;
+      const profile = selected();
+      const uri = profile === undefined ? undefined : playlistOf(profile)?.uri;
       if (uri === undefined || uri in lengths || findPlaylist(ui.playlists, uri) === undefined) return;
       void invoke('playlists:length', { uri }).then((result) => {
         if (lengths !== ui.lengths) return; // a newer list, or signed out
@@ -209,6 +210,14 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
       if (!(await change('playlist', 'profiles:set-playlist', request)).ok) return;
       if (choice === undefined) ui.drafts.playlist = '';
       ui.test = { status: 'idle' }; // the last test was of the old playlist
+      ui.pickerOpen = false;
+      render();
+    },
+    async setQuiet(on) {
+      const profileId = ui.selectedId;
+      if (profileId === null) return;
+      if (!(await change('playlist', 'profiles:set-quiet', { profileId, quiet: on })).ok) return;
+      ui.test = { status: 'idle' };
       ui.pickerOpen = false;
       render();
     },

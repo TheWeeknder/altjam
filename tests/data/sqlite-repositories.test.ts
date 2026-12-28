@@ -27,6 +27,7 @@ describe('ProfileRepository', () => {
       createdAt: 1000,
       apps: ['code.exe', 'WindowsTerminal.exe'], // sorted ignoring case, casing kept
       appNames: {},
+      quiet: false,
       playlist: { uri: URI, name: 'Deep work' },
     });
     expect(store.profiles.list().map((p) => p.id)).toEqual([focus.id, games.id]);

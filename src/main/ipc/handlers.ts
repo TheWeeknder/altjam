@@ -91,6 +91,7 @@ const CHANGES: ReadonlySet<Channel> = new Set<Channel>([
   'profiles:add-app',
   'profiles:remove-app',
   'profiles:set-playlist',
+  'profiles:set-quiet',
   'settings:update',
   'ignored:add',
   'ignored:remove',
@@ -139,6 +140,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       profileView(profiles.addApp(profileId, processName, deps.appName(processName))),
     'profiles:remove-app': ({ profileId, processName }) => profileView(profiles.removeApp(profileId, processName)),
     'profiles:set-playlist': ({ profileId, playlist, name }) => profileView(profiles.setPlaylist(profileId, playlist, name)),
+    'profiles:set-quiet': ({ profileId, quiet }) => profileView(profiles.setQuiet(profileId, quiet)),
     'settings:update': ({ enterDwellSec, leaveDwellSec, overrideMin }) => {
       settings.update({
         ...(enterDwellSec === undefined ? {} : { enterDwellMs: enterDwellSec * 1000 }),

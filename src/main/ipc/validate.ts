@@ -47,6 +47,11 @@ function integer(value: unknown, field: string, min: number, max: number): numbe
   return value;
 }
 
+function boolean(value: unknown, field: string): boolean {
+  if (typeof value !== 'boolean') fail(`"${field}" must be true or false.`, field);
+  return value;
+}
+
 const profileId = (value: unknown) => integer(value, 'profileId', 1, Number.MAX_SAFE_INTEGER);
 const processName = (value: unknown) => string(value, 'processName', PROCESS_NAME_MAX);
 const profileName = (value: unknown) => string(value, 'name', PROFILE_NAME_MAX * 4); // trimmed and limited by the service
@@ -61,11 +66,7 @@ function oneOf<T extends string | number>(value: unknown, field: string, choices
 // Whole requests that several channels share.
 
 function onOff<K extends string>(key: K): (input: unknown) => Record<K, boolean> {
-  return (input) => {
-    const value = object(input, [key])[key];
-    if (typeof value !== 'boolean') fail(`"${key}" must be true or false.`, key);
-    return { [key]: value } as Record<K, boolean>;
-  };
+  return (input) => ({ [key]: boolean(object(input, [key])[key], key) }) as Record<K, boolean>;
 }
 
 const playlistUri = (input: unknown) => ({ uri: string(object(input, ['uri']).uri, 'uri', PLAYLIST_INPUT_MAX) });
@@ -115,6 +116,10 @@ export const VALIDATORS: Validators = {
     const o = object(input, ['profileId', 'playlist'], ['name']);
     const name = o.name === undefined || o.name === null ? null : string(o.name, 'name', PLAYLIST_NAME_MAX);
     return { profileId: profileId(o.profileId), playlist: string(o.playlist, 'playlist', PLAYLIST_INPUT_MAX), name };
+  },
+  'profiles:set-quiet': (input) => {
+    const o = object(input, ['profileId', 'quiet']);
+    return { profileId: profileId(o.profileId), quiet: boolean(o.quiet, 'quiet') };
   },
   'settings:update': (input) => {
     const o = object(input, [], ['enterDwellSec', 'leaveDwellSec', 'overrideMin']);

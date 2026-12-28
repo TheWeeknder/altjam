@@ -10,6 +10,8 @@ import { TEST_PROFILES } from '../core/helpers/profiles.js';
 
 const effect = { type: 'play' as const, profileId: 'focus', playlistId: 'spotify:playlist:abc' };
 
+const pause = async (): Promise<PlayResult> => ({ outcome: 'ok' });
+
 function setup(provider: MusicProvider) {
   const reports: [string, PlayOutcome][] = [];
   const statuses: string[] = [];
@@ -27,6 +29,7 @@ function scripted(results: PlayResult[]) {
   const forces: boolean[] = [];
   const provider: MusicProvider = {
     name: 'scripted',
+    pause,
     play: async (_uri, { force }) => {
       forces.push(force);
       return results.shift() ?? { outcome: 'ok' };
@@ -51,6 +54,7 @@ describe('PlayController', () => {
     const gate = new Promise<void>((resolve) => (release = resolve)); // holds the first play open
     const provider: MusicProvider = {
       name: 'slow',
+      pause,
       play: async (uri) => {
         order.push(`start ${uri}`);
         if (uri === 'a') await gate;
@@ -75,6 +79,7 @@ describe('PlayController', () => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     const provider: MusicProvider = {
       name: 'slow',
+      pause,
       play: async (uri, { force }) => {
         started.push(`${uri} ${force}`);
         if (uri === 'a') await gate;
@@ -98,6 +103,7 @@ describe('PlayController', () => {
   it('a thrown error becomes a failed result', async () => {
     const provider: MusicProvider = {
       name: 'broken',
+      pause,
       play: async () => {
         throw new Error('boom');
       },
@@ -150,12 +156,48 @@ describe('PlayController', () => {
   });
 });
 
+describe('PlayController with a quiet profile (D65)', () => {
+  const quiet = { type: 'pause' as const, profileId: 'calls' };
+
+  it('pauses through the provider, and says so in the status', async () => {
+    const logs: string[] = [];
+    const { controller, reports, statuses } = setup(new MockProvider((line) => logs.push(line)));
+    await controller.handle(quiet);
+    expect(logs).toEqual(['[mock] would pause']);
+    expect(reports).toEqual([['calls', 'ok']]);
+    expect(statuses).toEqual(['Quiet: calls']);
+  });
+
+  it('reports a pause that failed like a play that failed', async () => {
+    const provider: MusicProvider = {
+      name: 'signed out',
+      play: pause,
+      pause: async () => ({ outcome: 'failed', reason: 'signedOut', message: '' }),
+    };
+    const { controller, reports, statuses } = setup(provider);
+    await controller.handle(quiet);
+    expect(reports).toEqual([['calls', 'failed']]);
+    expect(statuses).toEqual(['Signed out']);
+  });
+
+  it('leaves "Resume switching" for the next play', async () => {
+    const { provider, forces } = scripted([{ outcome: 'overridden' }]);
+    const { controller } = setup(provider);
+    await controller.handle(effect);
+    controller.resume();
+    await controller.handle(quiet);
+    await controller.handle(effect);
+    expect(forces).toEqual([false, true]);
+  });
+});
+
 describe('when the manual-override pause runs out (D57)', () => {
   it('plays the playlist once instead of pausing again, and still notices the next override', async () => {
     let playing = false;
     let started = false;
     const provider: MusicProvider = {
       name: 'like Spotify',
+      pause,
       play: async (_uri, { force }) => {
         if (started && !playing && !force) return { outcome: 'overridden' };
         started = playing = true;
@@ -249,6 +291,7 @@ describe('PlayController.test (Test playback)', () => {
     const forces: boolean[] = [];
     const provider: MusicProvider = {
       name: 'slow',
+      pause,
       play: async (uri, { force }) => {
         forces.push(force);
         order.push(`start ${uri}`);
@@ -273,6 +316,7 @@ describe('PlayController.test (Test playback)', () => {
   it('a thrown error becomes a failed result', async () => {
     const provider: MusicProvider = {
       name: 'broken',
+      pause,
       play: async () => {
         throw new Error('boom');
       },

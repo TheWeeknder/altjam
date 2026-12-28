@@ -48,6 +48,7 @@ const LIST_MAX_AGE_MS = 60 * 60_000;
  * - the user's own music (paused, or another playlist) is a manual override: don't play;
  * - with no active device, play on this computer's device by id;
  * - a playlist that was left goes on at the same song and position (D63);
+ * - for a quiet profile, pause what is playing, and don't take that for the user's own pause (D65);
  * - no polling: at most 2 API calls per switch, 3 with a device lookup (1 more if Spotify refuses the place).
  */
 export class SpotifyProvider implements MusicProvider, PlaylistSource {
@@ -55,6 +56,8 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
   private lastStarted: string | null = null; // the playlist playapp last started this session
   private premiumRequired = false; // after PREMIUM_REQUIRED, stop calling until the next sign-in
   private listed: { at: number; playlists: PlaylistChoice[] } | null = null;
+  /** What playapp paused for a quiet profile (D65), until the next play. `context` as Spotify gave it. */
+  private quieted: { context: string | null } | null = null;
   /** Where each playlist was left, by its URI (D63). In memory only, never logged. */
   private readonly places = new Map<string, Place>();
 
@@ -66,20 +69,41 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
     private readonly now: () => number = Date.now,
   ) {}
 
-  async play(playlistUri: string, { force }: { force: boolean }): Promise<PlayResult> {
+  play(playlistUri: string, { force }: { force: boolean }): Promise<PlayResult> {
+    return this.run(async () => {
+      const result = await this.switchTo(playlistUri, force);
+      if (result.outcome === 'ok') {
+        this.lastStarted = playlistUri;
+        this.quieted = null;
+        this.places.delete(playlistUri); // it plays on from here, so the old place must not be used again
+      }
+      return result;
+    });
+  }
+
+  /** For a quiet profile (D65). Nothing playing, or Spotify closed, is fine: nothing is sent then. */
+  pause(): Promise<PlayResult> {
+    return this.run(async () => {
+      const player = await this.readPlayer();
+      if (player?.is_playing !== true) return { outcome: 'ok' };
+      if (player.actions?.disallows?.pausing) return failed('notAllowedNow', 'Spotify disallows pausing now.');
+      await this.api.request('PUT', '/me/player/pause');
+      this.quieted = { context: player.context?.uri ?? null };
+      return { outcome: 'ok' };
+    });
+  }
+
+  /** What every play and pause shares: the first checks, readable failures and the log line. */
+  private async run(task: () => Promise<PlayResult>): Promise<PlayResult> {
     if (!this.auth.isSignedIn()) return failed('signedOut', 'Not signed in to Spotify.');
     if (this.premiumRequired) return failed('premiumRequired', 'Playback needs Spotify Premium.');
 
     const before = this.api.calls;
     let result: PlayResult;
     try {
-      result = await this.switchTo(playlistUri, force);
+      result = await task();
     } catch (error) {
       result = this.toFailure(error);
-    }
-    if (result.outcome === 'ok') {
-      this.lastStarted = playlistUri;
-      this.places.delete(playlistUri); // it plays on from here, so the old place must not be used again
     }
     this.log(`spotify: ${result.outcome}, ${this.api.calls - before} API call(s)`);
     return result;
@@ -89,6 +113,7 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
   signedOut(): void {
     this.listed = null;
     this.places.clear();
+    this.quieted = null;
     this.lastStarted = null;
     this.premiumRequired = false;
   }
@@ -181,18 +206,26 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
     return total;
   }
 
-  private async switchTo(uri: string, force: boolean): Promise<PlayResult> {
+  /** What is loaded in Spotify now, or null. Also keeps its place, since it may be left next (D63). */
+  private async readPlayer(): Promise<PlayerState | null> {
     const { status, data } = await this.api.request('GET', '/me/player');
     const player = status === 200 ? (data as PlayerState | null) : null;
     if (player !== null) this.rememberPlace(player);
+    return player;
+  }
+
+  private async switchTo(uri: string, force: boolean): Promise<PlayResult> {
+    const player = await this.readPlayer();
 
     if (player !== null && player.device?.is_active !== false) {
       const context = player.context?.uri ?? null;
       const playing = player.is_playing === true;
       if (context === uri && playing) return { outcome: 'ok' }; // already playing: sending play would restart it
 
-      // Only after playapp's first successful play, and not right after "Resume switching".
-      const checkOverride = !force && this.lastStarted !== null;
+      // Only after playapp's first successful play, not right after "Resume switching", and not when
+      // the music is still paused as playapp left it for a quiet profile.
+      const pausedByUs = !playing && this.quieted !== null && this.quieted.context === context;
+      const checkOverride = !force && this.lastStarted !== null && !pausedByUs;
       if (checkOverride && (!playing || context !== this.lastStarted)) return { outcome: 'overridden' };
 
       if (context === uri && !playing) {
@@ -218,7 +251,7 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
     return { outcome: 'ok' };
   }
 
-  /** The playlist that is loaded now is about to be left: keep its song and position (D63). */
+  /** Keeps the song and position of the playlist that is loaded now (D63). */
   private rememberPlace({ context, item, progress_ms }: PlayerState): void {
     const song = item?.linked_from?.uri ?? item?.uri ?? '';
     if (typeof context?.uri !== 'string' || !TRACK_URI.test(song) || typeof progress_ms !== 'number') return;

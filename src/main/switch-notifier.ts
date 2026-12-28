@@ -21,6 +21,7 @@ export function switchNotice(
   result: PlayResult,
   profile: { name: string; playlistName: string | null },
   pauseMinutes: number,
+  quiet = false,
 ): Notice {
   if (result.outcome === 'overridden') {
     return {
@@ -28,7 +29,9 @@ export function switchNotice(
       body: `playapp will now pause switching for ${plural(pauseMinutes, 'minute')}. Click here to resume or extend pause in settings.`,
     };
   }
-  if (result.outcome === 'failed') return { title: "The playlist didn't start", body: PROBLEMS[result.reason] };
+  if (result.outcome === 'failed') {
+    return { title: quiet ? "The music didn't pause" : "The playlist didn't start", body: PROBLEMS[result.reason] };
+  }
   return {
     title: `Now playing: ${profile.playlistName ?? `${profile.name}'s playlist`}`,
     body: `For your ${profile.name} apps`,
@@ -58,12 +61,14 @@ export class SwitchNotifier {
 
   constructor(private readonly deps: NotifierDeps) {}
 
-  played(result: PlayResult, profile: { name: string; playlistName: string | null }): void {
+  /** `quiet`: a quiet profile's pause (D65). When it works nothing shows: a pop-up during a call is in the way. */
+  played(result: PlayResult, profile: { name: string; playlistName: string | null }, quiet = false): void {
+    if (quiet && result.outcome === 'ok') return;
     const problem = result.outcome === 'failed' ? result.reason : null;
     const repeated = problem !== null && problem === this.lastProblem;
     if (result.outcome !== 'overridden') this.lastProblem = problem;
     if (repeated || !this.deps.isOn()) return;
-    this.deps.show(switchNotice(result, profile, this.deps.pauseMinutes()));
+    this.deps.show(switchNotice(result, profile, this.deps.pauseMinutes(), quiet));
     if (result.outcome === 'overridden') this.deps.log('notify: paused');
     else this.deps.log(problem === null ? 'notify: switch' : `notify: problem (${problem})`);
   }

@@ -230,6 +230,8 @@ describe('validators', () => {
     ['profiles:add-app', { profileId: 1, processName: 'x'.repeat(261) }, '"processName" is too long'],
     ['profiles:set-playlist', { profileId: 1, playlist: 'x'.repeat(301) }, '"playlist" is too long'],
     ['profiles:set-playlist', { profileId: 1, playlist: ID, name: 7 }, '"name" must be text'],
+    ['profiles:set-quiet', { profileId: 1 }, '"quiet" is missing'],
+    ['profiles:set-quiet', { profileId: 1, quiet: 'yes' }, '"quiet" must be true or false'],
     ['settings:update', {}, 'nothing to change'],
     ['settings:update', { enterDwellSec: '10' }, '"enterDwellSec" must be a whole number'],
     ['settings:update', { enterDwellMs: 10_000 }, 'unknown field "enterDwellMs"'],
@@ -259,7 +261,7 @@ describe('validators', () => {
 describe('handlers', () => {
   it('creates and edits a profile, publishing a change after each successful write', async () => {
     const created = await value(handlers['profiles:create']({ name: 'Focus' }));
-    expect(created).toEqual({ id: created.id, name: 'Focus', apps: [], appNames: {}, playlist: null, active: false });
+    expect(created).toEqual({ id: created.id, name: 'Focus', apps: [], appNames: {}, playlist: null, quiet: false, active: false });
     expect(await value(handlers['profiles:add-app']({ profileId: created.id, processName: 'Code.exe' }))).toMatchObject({
       apps: ['Code.exe'],
       appNames: { 'Code.exe': 'Visual Studio Code' }, // looked up in main, never sent by the window (D52)
@@ -270,6 +272,14 @@ describe('handlers', () => {
     expect(await value(handlers['profiles:remove-app']({ profileId: created.id, processName: 'code.exe' }))).toMatchObject({ apps: [] });
     expect(await value(handlers['profiles:delete']({ profileId: created.id }))).toBeNull();
     expect(changes).toBe(6);
+  });
+
+  it('turns a profile quiet and back, keeping its playlist (D65)', async () => {
+    const p = await value(handlers['profiles:create']({ name: 'Calls' }));
+    await value(handlers['profiles:set-playlist']({ profileId: p.id, playlist: ID }));
+    expect(await value(handlers['profiles:set-quiet']({ profileId: p.id, quiet: true }))).toMatchObject({ quiet: true, playlist: { uri: URI } });
+    expect(await value(handlers['profiles:set-quiet']({ profileId: p.id, quiet: false }))).toMatchObject({ quiet: false });
+    expect(changes).toBe(4);
   });
 
   it('returns service errors as their readable message, without publishing', async () => {
@@ -445,6 +455,7 @@ describe('handlers', () => {
       'profiles:add-app': { profileId: p.id, processName: 'Code.exe' },
       'profiles:remove-app': { profileId: p.id, processName: 'Code.exe' },
       'profiles:set-playlist': { profileId: p.id, playlist: ID },
+      'profiles:set-quiet': { profileId: p.id, quiet: false },
       'settings:update': { enterDwellSec: 10 },
       'ignored:add': { processName: 'Discord.exe' },
       'ignored:remove': { processName: 'Discord.exe' },

@@ -48,6 +48,25 @@ describe('switchNotice (D45)', () => {
   });
 });
 
+describe('SwitchNotifier with a quiet profile (D65)', () => {
+  it('shows nothing when the music paused, but does show a problem', () => {
+    const { notifier, shown, logs } = setup();
+    notifier.played(OK, profile, true);
+    expect(shown).toEqual([]);
+    notifier.played(signedOut, profile, true);
+    expect(shown).toEqual([{ title: "The music didn't pause", body: 'Sign in to Spotify in playapp.' }]);
+    expect(logs).toEqual(['notify: problem (signedOut)']);
+  });
+
+  it("a quiet pause isn't a play that worked: the same problem still shows once in a row", () => {
+    const { notifier, shown } = setup();
+    notifier.played(closed, profile);
+    notifier.played(OK, profile, true);
+    notifier.played(closed, profile);
+    expect(shown).toHaveLength(1);
+  });
+});
+
 describe('SwitchNotifier', () => {
   it('shows a notification for every switch, and logs no names', () => {
     const { notifier, shown, logs } = setup();

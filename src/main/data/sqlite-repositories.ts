@@ -21,7 +21,7 @@ export function createSqliteStore(db: Db): Store {
   };
 }
 
-type ProfileRow = { id: number; name: string; created_at: number };
+type ProfileRow = { id: number; name: string; created_at: number; quiet: number };
 type AppRow = { profile_id: number; process_name: string; display_name: string | null };
 type PlaylistRow = { profile_id: number; uri: string; name: string | null };
 
@@ -29,7 +29,7 @@ class SqliteProfiles implements ProfileRepository {
   constructor(private readonly db: Db) {}
 
   list(): ProfileRecord[] {
-    const rows = this.db.all<ProfileRow>('SELECT id, name, created_at FROM profiles ORDER BY id');
+    const rows = this.db.all<ProfileRow>('SELECT id, name, created_at, quiet FROM profiles ORDER BY id');
     const apps = this.db.all<AppRow>(
       'SELECT profile_id, process_name, display_name FROM profile_apps ORDER BY process_name COLLATE NOCASE',
     );
@@ -38,7 +38,7 @@ class SqliteProfiles implements ProfileRepository {
   }
 
   get(id: number): ProfileRecord | null {
-    const row = this.db.get<ProfileRow>('SELECT id, name, created_at FROM profiles WHERE id = ?', id);
+    const row = this.db.get<ProfileRow>('SELECT id, name, created_at, quiet FROM profiles WHERE id = ?', id);
     if (row === undefined) return null;
     const apps = this.db.all<AppRow>(
       'SELECT profile_id, process_name, display_name FROM profile_apps WHERE profile_id = ? ORDER BY process_name COLLATE NOCASE',
@@ -57,7 +57,7 @@ class SqliteProfiles implements ProfileRepository {
       name,
       createdAt,
     );
-    return { id: lastInsertRowid, name, createdAt, apps: [], appNames: {}, playlist: null };
+    return { id: lastInsertRowid, name, createdAt, apps: [], appNames: {}, playlist: null, quiet: false };
   }
 
   rename(id: number, name: string): boolean {
@@ -112,6 +112,10 @@ class SqliteProfiles implements ProfileRepository {
     );
   }
 
+  setQuiet(id: number, quiet: boolean): void {
+    this.db.run('UPDATE profiles SET quiet = ? WHERE id = ?', quiet ? 1 : 0, id);
+  }
+
   refreshPlaylistName(uri: string, name: string): number {
     return this.db.run(
       'UPDATE profile_playlists SET name = ? WHERE uri = ? AND name IS NOT ?',
@@ -132,6 +136,7 @@ function toRecord(row: ProfileRow, apps: AppRow[], playlists: PlaylistRow[]): Pr
     apps: own.map((a) => a.process_name),
     appNames: Object.fromEntries(own.flatMap((a) => (a.display_name === null ? [] : [[a.process_name, a.display_name]]))),
     playlist: playlist ? { uri: playlist.uri, name: playlist.name } : null,
+    quiet: row.quiet === 1,
   };
 }
 

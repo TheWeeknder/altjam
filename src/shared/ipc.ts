@@ -19,7 +19,9 @@ export type ProfileView = {
   /** Official names of the apps that have one, by process name as in `apps` (D52). */
   appNames: Record<string, string>;
   playlist: { uri: string; name: string | null } | null;
-  /** false until the profile has at least one app and a playlist (D24) */
+  /** Its apps pause the music instead of playing the playlist, which stays saved (D65). */
+  quiet: boolean;
+  /** false until the profile has at least one app, and a playlist or `quiet` (D24, D65) */
   active: boolean;
 };
 
@@ -56,7 +58,7 @@ export type AppState = {
   glass: GlassLevel;
   /** The Windows accent colour as '#rrggbb', or null to use the default blue (D38). */
   accent: string | null;
-  /** The profile whose playlist playapp last started, or null (D42: the equalizer and status pill). */
+  /** The profile whose playlist playapp last started, or null, also for a quiet one (D42: the equalizer and status pill). */
   playingProfileId: number | null;
 };
 
@@ -123,6 +125,7 @@ export interface IpcApi {
     request: { profileId: number; playlist: string; name?: string | null };
     response: ProfileView;
   };
+  'profiles:set-quiet': { request: { profileId: number; quiet: boolean }; response: ProfileView };
   'settings:update': {
     request: { enterDwellSec?: number; leaveDwellSec?: number; overrideMin?: number };
     response: SettingsView;

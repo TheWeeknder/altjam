@@ -112,8 +112,9 @@ async function main(): Promise<void> {
   const stateHub: StateHub = new StateHub(music.initialStatus, {
     tray: (text) => tray?.setStatus(text),
     window: () => (settingsWindow.isOpen() ? settingsWindow : null),
-    build: (trayStatus) =>
-      buildAppState({
+    build: (trayStatus) => {
+      const current = profileFor(switcher.currentProfileId());
+      return buildAppState({
         profiles: profiles.list(),
         settings: settings.get(),
         ignoredApps: settings.ignoredApps(),
@@ -126,8 +127,9 @@ async function main(): Promise<void> {
         glass: glassSetting.get(),
         ownProcess,
         accent: accentColor(systemPreferences.getAccentColor()),
-        playingProfileId: profileFor(switcher.currentProfileId())?.id ?? null,
-      }),
+        playingProfileId: current === undefined || current.quiet ? null : current.id,
+      });
+    },
   });
   systemPreferences.on('accent-color-changed', () => stateHub.publish());
 
@@ -168,9 +170,9 @@ async function main(): Promise<void> {
     (text) => stateHub.setStatus(text),
     log,
     (profileId) => profileFor(profileId)?.name ?? 'profile',
-    (profileId, result) => {
+    (profileId, result, quiet) => {
       const profile = profileFor(profileId);
-      notifier.played(result, { name: profile?.name ?? 'profile', playlistName: profile?.playlist?.name ?? null });
+      notifier.played(result, { name: profile?.name ?? 'profile', playlistName: profile?.playlist?.name ?? null }, quiet);
     },
   );
 

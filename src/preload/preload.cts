@@ -15,6 +15,7 @@ const CHANNELS = [
   'profiles:add-app',
   'profiles:remove-app',
   'profiles:set-playlist',
+  'profiles:set-quiet',
   'settings:update',
   'ignored:add',
   'ignored:remove',

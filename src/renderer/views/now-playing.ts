@@ -1,6 +1,6 @@
 import type { NowPlayingProblem, NowPlayingView } from '../../shared/ipc.js';
 import { h } from '../dom.js';
-import { clock, findPlaylist, progressAt, type Track } from '../model.js';
+import { clock, findPlaylist, playlistOf, progressAt, type Track } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, spotifyLogo } from './common.js';
 
@@ -45,7 +45,7 @@ function emptyState(ui: Ui, view: Exclude<NowPlayingView, Track>, act: Actions):
 /** Where it's playing from: the playlist and the profile it belongs to, when known. */
 function source(ui: Ui, view: Track): string | null {
   if (view.playlistUri === null) return null;
-  const profile = ui.app.profiles.find((p) => p.playlist?.uri === view.playlistUri);
+  const profile = ui.app.profiles.find((p) => playlistOf(p)?.uri === view.playlistUri);
   const playlist = profile?.playlist?.name ?? findPlaylist(ui.playlists, view.playlistUri)?.name ?? null;
   if (playlist === null && profile === undefined) return null;
   return [playlist, profile?.name].filter((part) => part !== null && part !== undefined).join(' · ');
