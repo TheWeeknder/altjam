@@ -30,7 +30,7 @@ playapp lives in the tray, next to the clock at the bottom right. Look for the v
 
 ![The playapp icon in the tray](images/tray-icon.png)
 
-The first time, the window opens by itself with four steps to do. Each gets a ✓ when it's done.
+The first time, the window opens by itself with four steps to do. The next step has its own button, and each step gets a ✓ when it's done.
 
 ![The four Get started steps](images/setup-steps.png)
 
@@ -42,11 +42,11 @@ Click **Sign in to Spotify**. Your browser opens. Click **Agree**, then come bac
 
 ### 4. Make a profile and add apps
 
-Click **New profile**, type a name such as "Focus", and click **Create**.
+Click **New profile**, type a name such as "Focus", and click **Create**. The new profile opens.
 
 ![The New profile box](images/new-profile.png)
 
-Click the profile, then **Add apps**. Click **Add** next to each app you use for it, then **Done**:
+Click **Add apps**, then **Add** next to each app you use for it, then **Done**:
 
 - **Recently focused** shows apps you've just used. If yours isn't there, click **Done**, switch to it for a moment, then click **Add apps** again.
 - **Show running apps** shows apps that are open now. Use **Reload** after you open another one.
@@ -88,10 +88,13 @@ Click **Choose a playlist**, then **Use** next to the one you want (or paste a S
 - sign out of Spotify;
 - start playapp with Windows;
 - turn notifications off;
+- make the text and buttons larger;
 - choose how see-through the window is;
 - change the waits.
 
 ![Settings](images/settings.png)
+
+**Using the keyboard.** Tab moves through the window, Enter or Space presses a button, and Esc closes a list or a name field.
 
 **Which device plays.** If Spotify is already playing on another device, such as your phone, playapp changes the playlist there. Otherwise it plays on this PC.
 

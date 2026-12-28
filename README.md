@@ -17,6 +17,7 @@ playapp is a Windows tray app. You link apps to a playlist once, for example you
 - **Your choice wins:** if you change the music yourself in Spotify, playapp notices and leaves it alone for a while.
 - **Keep current music:** stop all switching for 30 minutes, 1 hour, 2 hours or until you turn it off.
 - **Player controls:** play, pause, skip and volume, in the same window.
+- **Easy to read and use:** three text sizes, everything works with the keyboard, and controls are labelled for screen readers.
 
 ![Adding apps to a profile](docs/images/add-app.png)
 
@@ -85,7 +86,17 @@ I built playapp using [Claude Code](https://claude.com/claude-code).
 | `npm run lint`      | Run ESLint                                             |
 | `npm run dist`      | Build the Windows installer into `out/` (needs `.env`) |
 
+GitHub runs the type check, the lint and the tests on every pull request.
+
 The code is in `src/`: `main` (switching logic, database, Spotify, tray), `renderer` (the window), `preload` and `shared`. `spikes/` holds the early experiments, with write-ups in [`docs/spike-notes/`](docs/spike-notes/).
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. You don't need Spotify to work on playapp: mock mode is enough for most changes. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps and a short tour of the code.
+
+## Licence
+
+[MIT](LICENSE). The Spotify logo in `src/renderer` belongs to Spotify and isn't covered by it.
 
 ---
 
