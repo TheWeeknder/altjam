@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Scheduler } from '../../core/switcher.js';
 import { challengeFromVerifier, generateState, generateVerifier, isValidState } from './pkce.js';
+import { REQUEST_TIMEOUT_MS } from './spotify-fetch.js';
 import type { Tokens, TokenStore } from './tokens.js';
 
 const ACCOUNTS_URL = 'https://accounts.spotify.com';
@@ -28,6 +29,8 @@ export type AuthDeps = {
   fetch: typeof fetch;
   scheduler: Scheduler;
   log: (message: string) => void;
+  /** Per token request, not for the wait in the browser (D62). */
+  timeoutMs?: number;
 };
 
 /** Authorization Code with PKCE (S256): system browser + loopback redirect. No client secret. */
@@ -148,6 +151,7 @@ export class SpotifyAuth implements TokenSource {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(params),
+      signal: AbortSignal.timeout(this.deps.timeoutMs ?? REQUEST_TIMEOUT_MS),
     });
     const json = (await response.json().catch(() => ({}))) as Partial<TokenResponse> & { error?: string };
 

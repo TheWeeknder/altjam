@@ -255,6 +255,45 @@ describe('SpotifyProvider: auth and rate limits', () => {
     expect(waits).toEqual([2_000]);
   });
 
+  it('a 429 with a wait over 10 s fails at once, and that endpoint is left alone until then (D62)', async () => {
+    const { provider, waits, api } = setup({
+      'GET /me/player': [{ ...error(429, 'Too many requests'), headers: { 'Retry-After': '11' } }],
+    });
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'error' }); // not 'quotaExceeded'
+    expect(await play(provider)).toMatchObject({ reason: 'error', message: 'Rate limited (429). Retry-After: 11 s.' });
+    expect(waits).toEqual([]);
+    expect(api.calls).toBe(1);
+  });
+
+  it('a request without an answer fails after the time limit, and the next one works (D62)', async () => {
+    let answers = false;
+    const fakeFetch = ((_url: string, init: RequestInit) =>
+      answers
+        ? Promise.resolve(new Response('{}'))
+        : new Promise((_, reject) =>
+            init.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error)),
+          )) as unknown as typeof fetch;
+    const { scheduler } = instantScheduler();
+    const auth = { isSignedIn: () => true, accessToken: async () => 't', refresh: async () => 't' };
+    const api = new SpotifyApi(auth, fakeFetch, scheduler, () => {}, 20);
+    const provider = new SpotifyProvider(api, auth, 'MYPC', () => {});
+    expect(await play(provider)).toMatchObject({ outcome: 'failed', reason: 'error' });
+    answers = true;
+    expect((await api.request('GET', '/me')).status).toBe(200);
+  });
+
+  it('a token request without an answer fails after the time limit and keeps the sign-in (D62)', async () => {
+    const fakeFetch = ((_url: string, init: RequestInit) =>
+      new Promise((_, reject) =>
+        init.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error)),
+      )) as unknown as typeof fetch;
+    const { scheduler } = instantScheduler();
+    const store = new MemoryTokenStore(TOKENS);
+    const auth = new SpotifyAuth({ clientId: 'cid', store, openUrl: async () => {}, fetch: fakeFetch, scheduler, log: () => {}, timeoutMs: 20 });
+    await expect(auth.refresh()).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(auth.isSignedIn()).toBe(true);
+  });
+
   it('429 QUOTA_EXCEEDED fails fast without waiting', async () => {
     const { provider, waits, api } = setup({
       'GET /me/player': [{ ...error(429, 'Too many requests', 'QUOTA_EXCEEDED'), headers: { 'Retry-After': '7200' } }],

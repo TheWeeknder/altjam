@@ -9,6 +9,7 @@ import type { MusicProvider, PlayResult } from './music/music-provider.js';
  */
 export class PlayController {
   private chain: Promise<void> = Promise.resolve();
+  private newest: Effect | null = null;
   private forceNext = false;
   private overridden = false;
 
@@ -22,9 +23,16 @@ export class PlayController {
     private readonly onPlayed: (profileId: string, result: PlayResult) => void = () => {},
   ) {}
 
-  /** Queue a play effect. The returned promise settles when this play has finished. */
+  /**
+   * Queue a play effect. The returned promise settles when this play has finished. One that had to
+   * wait is skipped when a newer one came in meanwhile (D62): the core has already moved on from it.
+   */
   handle(effect: Effect): Promise<void> {
-    this.chain = this.chain.then(() => this.run(effect));
+    this.newest = effect;
+    this.chain = this.chain.then(() => {
+      if (effect === this.newest) return this.run(effect);
+      this.log(`play ${effect.profileId}: skipped`);
+    });
     return this.chain;
   }
 

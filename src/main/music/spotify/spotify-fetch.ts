@@ -3,6 +3,10 @@ import type { TokenSource } from './auth.js';
 import { mapSpotifyError, parseRetryAfter, QuotaExceededError } from './errors.js';
 
 const API_URL = 'https://api.spotify.com/v1';
+/** A request without an answer by then fails, so it can't hold up later plays (D62). */
+export const REQUEST_TIMEOUT_MS = 10_000;
+/** The longest plain 429 that is waited out (D62). */
+const MAX_WAIT_MS = 10_000;
 
 export type ApiResponse = { status: number; data: unknown };
 
@@ -16,27 +20,29 @@ export function apiPath(url: string): string | null {
 
 /**
  * The one way to call the Web API (from Spike B). Adds the bearer token, refreshes once on 401,
- * waits once on a plain 429 (never loops), fails fast on QUOTA_EXCEEDED, and maps failures to
- * readable errors. After QUOTA_EXCEEDED, that endpoint isn't called again until Spotify's wait is
- * over (D59). Counts every request in `calls`.
+ * waits once on a short plain 429 (never loops), fails fast on QUOTA_EXCEEDED or a longer wait, and
+ * maps failures to readable errors. After failing fast, that endpoint isn't called again until
+ * Spotify's wait is over (D59, D62). Counts every request in `calls`.
  * Any 2xx is success. Only GET bodies are parsed (PUT and POST bodies are ignored: pause once returned plain text).
  */
 export class SpotifyApi {
   calls = 0;
-  /** When each endpoint that hit the quota may be called again (scheduler time). */
-  private readonly blockedUntil = new Map<string, number>();
+  /** The endpoints that must wait: until when (scheduler time), and Spotify's answer. */
+  private readonly blocked = new Map<string, { until: number; answer: string }>();
 
   constructor(
     private readonly auth: TokenSource,
     private readonly fetch: typeof globalThis.fetch,
     private readonly scheduler: Scheduler,
     private readonly log: (message: string) => void,
+    private readonly timeoutMs = REQUEST_TIMEOUT_MS,
   ) {}
 
   async request(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<ApiResponse> {
     const endpoint = endpointOf(method, path);
-    const blockedMs = (this.blockedUntil.get(endpoint) ?? 0) - this.scheduler.now();
-    if (blockedMs > 0) throw new QuotaExceededError(Math.ceil(blockedMs / 1000), 'Quota exceeded earlier; not asking again yet.');
+    const block = this.blocked.get(endpoint);
+    const blockedMs = block === undefined ? 0 : block.until - this.scheduler.now();
+    if (block !== undefined && blockedMs > 0) throw mapSpotifyError(429, block.answer, Math.ceil(blockedMs / 1000));
 
     let token = await this.auth.accessToken();
     let refreshed = false;
@@ -51,6 +57,7 @@ export class SpotifyApi {
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs), // also covers reading the body
       });
       const text = await response.text();
 
@@ -63,12 +70,14 @@ export class SpotifyApi {
 
       if (response.status === 429) {
         const waitSeconds = parseRetryAfter(response.headers.get('Retry-After'));
+        const waitMs = waitSeconds * 1000;
         const error = mapSpotifyError(429, text, waitSeconds);
         this.log(`429 on ${method} ${path}: Retry-After ${waitSeconds} s${error.reason ? ` (${error.reason})` : ''}.`);
-        if (error instanceof QuotaExceededError) this.blockedUntil.set(endpoint, this.scheduler.now() + waitSeconds * 1000);
-        if (error instanceof QuotaExceededError || waitedFor429) throw error;
+        const tooLong = error instanceof QuotaExceededError || waitMs > MAX_WAIT_MS;
+        if (tooLong) this.blocked.set(endpoint, { until: this.scheduler.now() + waitMs, answer: text });
+        if (tooLong || waitedFor429) throw error;
         waitedFor429 = true;
-        await new Promise<void>((resolve) => this.scheduler.setTimeout(resolve, waitSeconds * 1000));
+        await new Promise<void>((resolve) => this.scheduler.setTimeout(resolve, waitMs));
         continue;
       }
 

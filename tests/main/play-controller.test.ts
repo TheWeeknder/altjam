@@ -60,12 +60,39 @@ describe('PlayController', () => {
     };
     const { controller } = setup(provider);
     void controller.handle({ ...effect, playlistId: 'a' });
+    await Promise.resolve(); // a starts
     const second = controller.handle({ ...effect, playlistId: 'b' });
     await Promise.resolve();
     expect(order).toEqual(['start a']); // b waits for a
     release();
     await second;
     expect(order).toEqual(['start a', 'end a', 'start b', 'end b']);
+  });
+
+  it('skips a waiting play when a newer one came in, and keeps "Resume switching" for the newest (D62)', async () => {
+    const started: string[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const provider: MusicProvider = {
+      name: 'slow',
+      play: async (uri, { force }) => {
+        started.push(`${uri} ${force}`);
+        if (uri === 'a') await gate;
+        return { outcome: 'ok' };
+      },
+    };
+    const { controller, reports, statuses } = setup(provider);
+    void controller.handle({ ...effect, playlistId: 'a' });
+    await Promise.resolve(); // a starts
+    controller.allowSwitching();
+    void controller.handle({ type: 'play', profileId: 'gaming', playlistId: 'b' });
+    const tested = controller.test('focus', 'test'); // never skipped
+    const newest = controller.handle({ type: 'play', profileId: 'productivity', playlistId: 'c' });
+    release();
+    await Promise.all([tested, newest]);
+    expect(started).toEqual(['a false', 'test true', 'c true']);
+    expect(reports).toEqual([['focus', 'ok'], ['productivity', 'ok']]);
+    expect(statuses).toEqual(['Playing: focus', 'Playing: focus', 'Playing: productivity']);
   });
 
   it('a thrown error becomes a failed result', async () => {
