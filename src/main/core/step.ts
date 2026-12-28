@@ -1,6 +1,9 @@
 import { appKey } from './config.js';
 import { isDesktop, isNeutral } from './neutral.js';
-import type { Config, Effect, Input, State, StepResult } from './types.js';
+import type { Candidate, Config, Effect, Input, State, StepResult } from './types.js';
+
+/** The waits before each new try when Spotify wasn't open (D64). After the last one, only a focus tries again. */
+export const RETRY_MS = [15_000, 30_000, 60_000, 120_000, 240_000];
 
 /** Nothing playing, nothing focused, no timers. */
 export function initialState(): State {
@@ -10,6 +13,7 @@ export function initialState(): State {
     focusedApp: null,
     focusedProfileId: null,
     candidate: null,
+    retries: 0,
     pausedUntil: null,
     hold: null,
     lockedSince: null,
@@ -59,6 +63,7 @@ function fireDueDeadlines(state: State, now: number, config: Config, effects: Ef
         currentProfileId: profile.id,
         currentPlaylistId: profile.playlistId,
         candidate: null,
+        retries: state.candidate.retry ?? 0,
       });
     } else {
       break; // nothing is due after all (never expected): don't loop
@@ -117,11 +122,25 @@ function applyInput(state: State, input: Input, config: Config): State {
           candidate: null,
         });
       }
-      // Failed: nothing of ours is playing. No retry now; the next linked focus starts a fresh dwell.
-      return withDeadline({ ...state, currentProfileId: null, currentPlaylistId: null });
+      // Nothing of ours is playing. The next linked focus starts a fresh dwell; only when Spotify wasn't
+      // open is it also tried again without one.
+      return withDeadline({
+        ...state,
+        currentProfileId: null,
+        currentPlaylistId: null,
+        candidate: input.outcome === 'notOpen' ? (retryOf(state, input.timestamp) ?? state.candidate) : state.candidate,
+      });
     case 'configChanged':
       return applyConfigChange(state, input.timestamp, config, input.pauseDeltaMs ?? 0);
   }
+}
+
+/** The next try of the play that just failed (D64), or null: no tries left, or its app isn't in front any more. */
+function retryOf(state: State, now: number): Candidate | null {
+  const wait = RETRY_MS[state.retries];
+  const stopped = state.pausedUntil !== null || state.hold !== null || state.lockedSince !== null;
+  if (wait === undefined || stopped || state.focusedProfileId === null || state.focusedProfileId !== state.currentProfileId) return null;
+  return { profileId: state.focusedProfileId, deadline: now + wait, retry: state.retries + 1 };
 }
 
 /**
@@ -186,10 +205,12 @@ function reevaluate(state: State, now: number, config: Config): State {
     // Paused, held, unlinked app, or back on the playing profile: no candidate.
     return withDeadline({ ...state, candidate: null });
   }
-  if (state.candidate?.profileId === focused) {
-    return withDeadline(state); // same candidate profile: keep its timer running
-  }
   const dwell = state.currentProfileId === null ? config.enterDwellMs : config.leaveDwellMs;
+  const candidate = state.candidate;
+  // Same candidate profile: keep its timer running. Only a retry (D64) never waits longer than a new dwell.
+  if (candidate?.profileId === focused && (candidate.retry === undefined || candidate.deadline <= now + dwell)) {
+    return withDeadline(state);
+  }
   return withDeadline({ ...state, candidate: { profileId: focused, deadline: now + dwell } });
 }
 

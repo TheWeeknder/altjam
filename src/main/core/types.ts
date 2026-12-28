@@ -18,9 +18,10 @@ export type Input =
 
 /**
  * How a play effect ended: 'ok' = playing; 'overridden' = the user's own music is playing, so
- * nothing was sent; 'failed' = it couldn't play (no device, Premium required, network, ...).
+ * nothing was sent; 'notOpen' = Spotify wasn't open, so it's tried again later (D64); 'failed' = it
+ * couldn't play for another reason (Premium required, network, ...).
  */
-export type PlayOutcome = 'ok' | 'overridden' | 'failed';
+export type PlayOutcome = 'ok' | 'overridden' | 'notOpen' | 'failed';
 
 /** What step() asks the outside world to do. */
 export type Effect = { type: 'play'; profileId: string; playlistId: string };
@@ -44,8 +45,8 @@ export type Config = {
 /** "Keep current music": until = when it ends on its own, or null for "until released". */
 export type Hold = { until: number | null };
 
-/** A profile waiting for its dwell time to pass before it plays. */
-export type Candidate = { profileId: string; deadline: number };
+/** A profile waiting for its dwell time to pass before it plays. `retry`: 1 for the first retry (D64), and so on. */
+export type Candidate = { profileId: string; deadline: number; retry?: number };
 
 /** Plain data only. Titles are never stored here. */
 export type State = {
@@ -54,6 +55,7 @@ export type State = {
   focusedApp: string | null; // lower-case process name of the last non-neutral focus (never a title)
   focusedProfileId: string | null; // profile of the last non-neutral focus (null = unlinked or unknown)
   candidate: Candidate | null;
+  retries: number; // which retry the last play was, 0 for a normal one (D64)
   pausedUntil: number | null; // end of a manual override
   hold: Hold | null; // "Keep current music" is on: nothing is played until it ends (D31)
   lockedSince: number | null; // PC locked since then: the dwell is paused

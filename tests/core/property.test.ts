@@ -37,7 +37,7 @@ const KINDS: Input['kind'][] = [
 ];
 const HOLD_DURATIONS = [null, 2_000, 10_000]; // short, so holds end often
 const PROFILE_IDS = ['focus', 'gaming', 'productivity'];
-const OUTCOMES: PlayOutcome[] = ['ok', 'overridden', 'failed'];
+const OUTCOMES: PlayOutcome[] = ['ok', 'overridden', 'notOpen', 'failed'];
 
 /** Small seeded random generator (mulberry32), so every run tests the same sequences. */
 function seededRandom(seed: number): () => number {

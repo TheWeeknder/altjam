@@ -108,6 +108,17 @@ describe('PlayController', () => {
     expect(statuses).toEqual(['Error (see log)']);
   });
 
+  it('tells the core when Spotify was not open, apart from other failures (D64)', async () => {
+    const { provider } = scripted([
+      { outcome: 'failed', reason: 'spotifyNotOpen', message: '' },
+      { outcome: 'failed', reason: 'premiumRequired', message: '' },
+    ]);
+    const { controller, reports } = setup(provider);
+    await controller.handle(effect);
+    await controller.handle(effect);
+    expect(reports).toEqual([['focus', 'notOpen'], ['focus', 'failed']]);
+  });
+
   it('resume() only works after an override, and forces the next play once', async () => {
     const { provider, forces } = scripted([{ outcome: 'overridden' }]);
     const { controller, statuses } = setup(provider);

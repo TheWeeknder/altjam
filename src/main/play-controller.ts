@@ -77,7 +77,8 @@ export class PlayController {
     this.forceNext = false;
     const result = await this.play(effect.playlistId, force, `play ${effect.profileId}`);
     this.overridden = result.outcome === 'overridden';
-    this.report(effect.profileId, result.outcome);
+    const notOpen = result.outcome === 'failed' && result.reason === 'spotifyNotOpen';
+    this.report(effect.profileId, notOpen ? 'notOpen' : result.outcome); // the core tries again later (D64)
     this.onStatus(statusFor(this.nameOf(effect.profileId), result));
     this.onPlayed(effect.profileId, result);
   }
