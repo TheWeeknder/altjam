@@ -3,11 +3,9 @@ import { Startup } from '../../src/main/startup.js';
 
 function fakeItems(initial = false, old: { name: string; enabled: boolean }[] = []) {
   let on = initial;
-  const calls: boolean[] = [];
-  const removed: string[] = [];
+  const calls: (boolean | string)[] = []; // set(on), or the name of a removed entry
   return {
     calls,
-    removed,
     items: {
       willLaunch: () => on,
       set: (openAtLogin: boolean) => {
@@ -15,7 +13,7 @@ function fakeItems(initial = false, old: { name: string; enabled: boolean }[] = 
         on = openAtLogin;
       },
       oldEntries: () => old,
-      remove: (name: string) => void removed.push(name),
+      remove: (name: string) => void calls.push(name),
     },
   };
 }
@@ -45,18 +43,18 @@ describe('Startup (D34)', () => {
   it("takes over from playapp, AltJam's old name (D71): on stays on, off stays off, and the old entry goes", () => {
     const wasOn = fakeItems(false, [{ name: 'old entry', enabled: true }]);
     new Startup(true, wasOn.items).replaceOld();
-    expect([wasOn.calls, wasOn.removed]).toEqual([[true], ['old entry']]);
+    expect(wasOn.calls).toEqual(['old entry', true]); // in this order: both can have the same name
 
     const wasOff = fakeItems(false, [{ name: 'old entry', enabled: false }]);
     new Startup(true, wasOff.items).replaceOld();
-    expect([wasOff.calls, wasOff.removed]).toEqual([[], ['old entry']]);
+    expect(wasOff.calls).toEqual(['old entry']);
 
     const neverThere = fakeItems(true);
     new Startup(true, neverThere.items).replaceOld();
-    expect([neverThere.calls, neverThere.removed]).toEqual([[], []]);
+    expect(neverThere.calls).toEqual([]);
 
     const dev = fakeItems(false, [{ name: 'old entry', enabled: true }]);
     new Startup(false, dev.items).replaceOld();
-    expect([dev.calls, dev.removed]).toEqual([[], []]);
+    expect(dev.calls).toEqual([]);
   });
 });

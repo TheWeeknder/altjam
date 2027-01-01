@@ -29,10 +29,9 @@ export class Startup {
   /** Takes over from playapp (D71), whose program the update has removed: still on if it was on. */
   replaceOld(): void {
     if (!this.packaged) return;
-    for (const old of this.items.oldEntries()) {
-      if (old.enabled) this.items.set(true);
-      this.items.remove(old.name);
-    }
+    const old = this.items.oldEntries();
+    for (const { name } of old) this.items.remove(name); // first: AltJam's own entry can have the same name
+    if (old.some((entry) => entry.enabled)) this.items.set(true);
   }
 
   set(on: boolean): StartupView {
