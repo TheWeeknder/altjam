@@ -8,19 +8,20 @@ You need:
 
 - a Windows 10 or 11 PC;
 - **Spotify Premium** (without it, AltJam can't start music);
-- the **Spotify desktop app**, installed and signed in.
+- the **Spotify desktop app**, installed and signed in;
+- about five minutes to make your own Spotify app (step 3). You do this once.
 
-**Ask to be added first.** Send the person who gave you AltJam your **full name** and the **email address of your Spotify account** (check it at spotify.com → Account). Wait until they say you've been added.
+AltJam is free. Everything it knows stays on your PC: please read the [privacy policy](../PRIVACY.md) before you install it.
 
-## Get started in 5 steps
+## Get started in 6 steps
 
 ### 1. Install
 
-Download the **AltJam Setup** file (`AltJam Setup <version>.exe`) from the person who gave you AltJam.
+Go to the [latest release](https://github.com/TheWeeknder/altjam/releases/latest) and download `AltJam-Setup-<version>.exe`, under **Assets**.
 
 Your browser may warn that the file "isn't commonly downloaded". That's normal for a small new app. In the downloads list, choose **⋯ → Keep** (in Chrome: **Keep**).
 
-Run the file. If Windows says **"Windows protected your PC"**, click **More info**, then **Run anyway**.
+Run the file. If Windows says **"Windows protected your PC"**, click **More info**, then **Run anyway**. Windows shows this because the installer isn't signed. Only do this with a file from the AltJam page on GitHub. If you want to check the file, the release page also has its SHA-256 checksum.
 
 AltJam installs for your account only (no admin rights needed) and starts. It adds an AltJam icon to your desktop and the Start menu.
 
@@ -30,15 +31,29 @@ AltJam lives in the tray, next to the clock at the bottom right. Look for the vi
 
 ![The AltJam icon in the tray](images/tray-icon.png)
 
-The first time, the window opens by itself with four steps to do. The next step has its own button, and each step gets a ✓ when it's done.
+The first time, the window opens by itself with five steps to do. Each step gets a ✓ when it's done.
 
-![The four Get started steps](images/setup-steps.png)
+### 3. Connect your own Spotify app
 
-### 3. Sign in to Spotify
+Spotify limits how many people can share one app, so you make your own. It's only a form, with nothing to program. AltJam shows these steps too:
+
+![How to connect your own Spotify app](images/client-id.png)
+
+1. Click **Open Spotify dashboard** and sign in with the Spotify account you play music with. Click **Create app**.
+2. Type any **App name**, such as "My AltJam" (don't use the word Spotify), and any **App description**.
+3. In AltJam, click **Copy** next to `http://127.0.0.1:8888/callback`. On Spotify's page, paste it into **Redirect URI** and click **Add**.
+4. Tick the box to agree to Spotify's terms, and click **Save**.
+5. Copy the **Client ID** from the page that opens, paste it into AltJam and click **Agree and save**. You don't need the client secret: never share it.
+
+### 4. Sign in to Spotify
 
 Click **Sign in to Spotify**. Your browser opens. Click **Agree**, then come back to AltJam.
 
-### 4. Make a profile and add apps
+![Get started, with the first step done](images/setup-steps.png)
+
+If Spotify shows an error instead, such as "INVALID_CLIENT", go back to AltJam and click **Cancel**. Then see [If something goes wrong](#if-something-goes-wrong).
+
+### 5. Make a profile and add apps
 
 Click **New profile**, type a name such as "Focus", and click **Create**. The new profile opens.
 
@@ -51,7 +66,7 @@ Click **Add apps**, then **Add** next to each app you use for it, then **Done**:
 
 ![Adding apps to a profile](images/add-app.png)
 
-### 5. Pick a playlist
+### 6. Pick a playlist
 
 Click **Choose a playlist**, then **Use** next to the one you want (or paste a Spotify playlist link).
 
@@ -83,7 +98,7 @@ Click **Choose a playlist**, then **Use** next to the one you want (or paste a S
 
 **Settings** (bottom left) is where you can:
 
-- sign out of Spotify;
+- sign out of Spotify, or change your Client ID;
 - start AltJam with Windows;
 - turn notifications off;
 - make the text and buttons larger;
@@ -102,7 +117,9 @@ The first line of the tray menu (right-click the icon) shows what AltJam is doin
 
 | You see | What to do |
 |---|---|
-| "Account not allowlisted" or "isn't allowed to use AltJam yet" | You haven't been added yet, or the email doesn't exactly match your Spotify account. Ask the person who gave you AltJam. |
+| Spotify shows an error about the client while you sign in | The Client ID isn't right. In AltJam, click **Cancel**, then **Change Client ID**, and paste it again. |
+| Spotify shows an error about the redirect URI | Open your app in the Spotify dashboard, edit its details and check the Redirect URI. It must be exactly `http://127.0.0.1:8888/callback`. Click **Add**, then **Save**. |
+| "Account not allowlisted" or "Account not allowed yet" | You signed in with another Spotify account than the one that made the Client ID. Sign in with that one, or add this account under **User Management** in the Spotify dashboard. |
 | "Spotify not open" | Open the Spotify desktop app on this PC. If you stay in your app, AltJam tries again by itself for about 8 minutes. After that, switch to the app again. |
 | "Premium required" | Starting music needs Spotify Premium. |
 | "Signed out" | Sign in again in **Settings**. Spotify asks about every 6 months. |
@@ -110,11 +127,13 @@ The first line of the tray menu (right-click the icon) shows what AltJam is doin
 | "Paused by you" | You changed the music yourself. Wait 1 minute, or click **Resume switching**. |
 | The music doesn't change | Check the app is in a profile, the profile isn't marked "inactive", and **Keep current music** is off. |
 
-If you need help, send the log file. Type `%APPDATA%\altjam` into File Explorer's address bar and open `altjam.log`. It lists the apps you switch to, but never window titles or your Spotify sign-in.
+If you need help, open an [issue on GitHub](https://github.com/TheWeeknder/altjam/issues). The log file often helps: type `%APPDATA%\altjam` into File Explorer's address bar and open `altjam.log`. It lists the apps you switch to, but never window titles or your Spotify sign-in. Issues are public, so read it before you share it.
 
 ## Updating
 
-Run the new `AltJam Setup <version>.exe`. Your profiles and sign-in are kept.
+AltJam doesn't update itself. Download the new version from the [latest release](https://github.com/TheWeeknder/altjam/releases/latest) and run it. Your profiles and sign-in are kept.
+
+**From 0.7.0 or older:** AltJam now needs your own Client ID. Click **Connect Spotify**, follow step 3 above and sign in again. Your profiles and settings are kept.
 
 **From playapp:** AltJam is playapp's new name. The installer replaces playapp, and AltJam takes over your profiles, sign-in and settings the first time it starts. If you pinned playapp to the taskbar, pin AltJam instead.
 

@@ -4,7 +4,7 @@ A Windows-only tray app: it detects the focused desktop app and plays the Spotif
 
 - `src/main` (core, db, music, ipc, tray, window), `src/renderer` (plain `h()`/`patch()` views), `src/preload`, `src/shared`, `tests`.
 - `docs/design-doc.md` records every decision as a D-numbered row; add one for each feature or behaviour change. `docs/install-guide.md` is the guide for users.
-- `npm start` builds and runs; `npm run dist` builds the installer into `out/` (needs `.env`).
+- `npm start` builds and runs; `npm run dist` builds the installer into `out/`.
 
 ## How to work
 
@@ -30,7 +30,7 @@ The repo is public. Never put personal data or tokens in any committed file.
 - Never store or log window titles, tokens, emails or device names.
 - Never put playlist, song or artist names in commits, notes or summaries. Song and artist names are never logged or stored. Screenshots for docs use made-up data.
 - Tokens are stored with Electron safeStorage, never in plain text. Never print a token in full; log at most its first 6 characters.
-- The Client ID lives in `.env` (`SPOTIFY_CLIENT_ID=...`), which is gitignored. Never commit `.env` or the tokens file.
+- The owner's Client ID lives in `.env` (`SPOTIFY_CLIENT_ID=...`), which is gitignored. Users save their own in AltJam (D72); the installer contains none. Never commit `.env` or the tokens file.
 - Spotify sign-in: PKCE only, never the implicit grant or a client secret. Use the literal IP `127.0.0.1`, never `localhost`. Validate the `state` parameter on the callback.
 - If Spotify's current documentation disagrees with these rules, say so and follow the documentation.
 - Don't touch the `spikes/` folders.
@@ -57,6 +57,7 @@ The repo is public. Never put personal data or tokens in any committed file.
 ## Releases
 
 1. `npm version X.Y.Z --no-git-tag-version`.
-2. Typecheck, lint, all tests, then `npm run dist`.
-3. Check `npx asar list out/win-unpacked/resources/app.asar` (no extracting): `dist/client-id.json` is there, and no `.env`, config, database or saved tokens.
+2. Typecheck, lint, all tests, then delete `dist/` and run `npm run dist`.
+3. Check `npx asar list out/win-unpacked/resources/app.asar` (no extracting): no `client-id.json`, `.env`, config, database or saved tokens. The installer is public, so the owner's Client ID must not be in it either.
 4. Commit `build: version X.Y.Z`, then an annotated tag `vX.Y.Z`.
+5. Only when asked: push, and make the GitHub Release with the installer and its SHA-256.

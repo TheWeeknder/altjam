@@ -21,7 +21,18 @@ AltJam is a Windows tray app. You link apps to a playlist once, for example your
 
 ![Adding apps to a profile](docs/images/add-app.png)
 
-## Try it
+## Download
+
+**[Download AltJam for Windows](https://github.com/TheWeeknder/altjam/releases/latest)** (Windows 10 or 11). It's free. Please read the [privacy policy](PRIVACY.md) before you install it.
+
+You need:
+
+- **Spotify Premium** and the Spotify desktop app;
+- about five minutes, once, to make **your own Spotify app**. That's a free form on Spotify's website. Spotify limits how many people can share one, so everyone makes their own. AltJam shows you the steps.
+
+The installer isn't signed, so Windows warns you about an unknown publisher. The [install guide](docs/install-guide.md) shows what to click and covers everyday use.
+
+## Run it from the code
 
 You need Windows 10 or 11 and Node.js 22 (tested on 22.19). The first start also downloads Electron, so it takes a little longer.
 
@@ -36,13 +47,11 @@ This runs in **mock mode**: no Spotify account needed. App detection and switchi
 
 ### With your own Spotify
 
-There is no public download, because Spotify limits a personal app to its owner and five approved users. To play real music, use your own Spotify app. This needs Spotify Premium.
+To play real music from the code, use your own Spotify app. This needs Spotify Premium.
 
 1. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) with the redirect URI `http://127.0.0.1:8888/callback`.
 2. Copy `.env.example` to `.env` and set `SPOTIFY_CLIENT_ID` to its Client ID.
 3. Run `npm start` and sign in from the AltJam window.
-
-The [install guide](docs/install-guide.md) covers everyday use.
 
 ## How it works
 
@@ -66,6 +75,8 @@ The [design doc](docs/design-doc.md) records each decision and the reason for it
 
 ## Privacy
 
+The [privacy policy](PRIVACY.md) has the details. In short:
+
 - Everything is stored on your PC. AltJam has no server and no analytics, and talks only to Spotify.
 - Apps are matched by program name. Window titles are never stored or logged. They're only checked to recognise Windows' own screens, such as Alt-Tab.
 - Sign-in happens in your browser with PKCE, so there's no client secret. Tokens are encrypted on disk and never reach the window.
@@ -78,13 +89,13 @@ I built AltJam using [Claude Code](https://claude.com/claude-code).
 
 ## Development
 
-| Command             | What it does                                           |
-| ------------------- | ------------------------------------------------------ |
-| `npm start`         | Build and run the app                                  |
-| `npm test`          | Run the tests                                          |
-| `npm run typecheck` | Check types                                            |
-| `npm run lint`      | Run ESLint                                             |
-| `npm run dist`      | Build the Windows installer into `out/` (needs `.env`) |
+| Command             | What it does                            |
+| ------------------- | --------------------------------------- |
+| `npm start`         | Build and run the app                   |
+| `npm test`          | Run the tests                           |
+| `npm run typecheck` | Check types                             |
+| `npm run lint`      | Run ESLint                              |
+| `npm run dist`      | Build the Windows installer into `out/` |
 
 GitHub runs the type check, the lint and the tests on every pull request.
 
@@ -96,7 +107,7 @@ Bug reports, ideas and pull requests are welcome. You don't need Spotify to work
 
 ## Licence
 
-[MIT](LICENSE). The Spotify logo in `src/renderer` belongs to Spotify and isn't covered by it.
+[MIT](LICENSE). If you use AltJam with Spotify, the [user agreement](TERMS.md) applies too. The Spotify logo in `src/renderer` belongs to Spotify and isn't covered by it.
 
 ---
 
