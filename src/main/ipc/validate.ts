@@ -9,7 +9,7 @@ import { ValidationError } from '../data/validation.js';
  * Business rules (bounds, duplicates, neutral apps) are checked again by the services.
  */
 
-/** Only the settings page served by playapp's own app:// protocol may call the API. */
+/** Only the settings page served by AltJam's own app:// protocol may call the API. */
 export function isTrustedSender(url: string | undefined): boolean {
   return url !== undefined && url.startsWith('app://settings/');
 }

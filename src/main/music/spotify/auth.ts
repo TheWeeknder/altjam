@@ -135,7 +135,7 @@ export class SpotifyAuth implements TokenSource {
         else if (code === null) failure = 'No authorization code in the callback.';
 
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(page(failure === null ? 'Signed in to playapp. You can close this tab.' : 'Sign-in failed. You can close this tab.'));
+        res.end(page(failure === null ? 'Signed in to AltJam. You can close this tab.' : 'Sign-in failed. You can close this tab.'));
 
         scheduler.clearTimeout(timer);
         if (failure !== null) reject(new Error(failure));
@@ -196,5 +196,5 @@ function listen(): Promise<Server> {
 }
 
 function page(message: string): string {
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>playapp</title></head><body style="font-family:sans-serif;padding:2rem"><p>${message}</p></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>AltJam</title></head><body style="font-family:sans-serif;padding:2rem"><p>${message}</p></body></html>`;
 }

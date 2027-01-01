@@ -448,7 +448,7 @@ describe('SpotifyProvider: a playlist goes on where it was left (D63)', () => {
 describe('SpotifyProvider.pause, for a quiet profile (D65)', () => {
   const PAUSE = 'PUT /me/player/pause';
   const PLAY = 'PUT /me/player/play';
-  /** FOCUS was started by playapp; then the player answers `states` in turn. */
+  /** FOCUS was started by AltJam; then the player answers `states` in turn. */
   async function playing(states: Reply[], routes: Record<string, Reply[]> = {}) {
     const s = setup({ 'GET /me/player': [player(OTHER, true), ...states], [PLAY]: [noContent, noContent], [PAUSE]: [noContent], ...routes });
     expect(await play(s.provider)).toEqual({ outcome: 'ok' });

@@ -27,7 +27,7 @@ function fakeBox(options: { available?: boolean; shouldReEncrypt?: boolean } = {
 const TOKENS: Tokens = { accessToken: 'a', refreshToken: 'r', expiresAt: 1, scope: 's' };
 let dir: string | undefined;
 const tokenFile = () => {
-  dir = mkdtempSync(path.join(tmpdir(), 'playapp-tokens-'));
+  dir = mkdtempSync(path.join(tmpdir(), 'altjam-tokens-'));
   return path.join(dir, 'spotify-tokens.bin');
 };
 afterEach(() => {

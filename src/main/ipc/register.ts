@@ -3,7 +3,7 @@ import type { Handlers } from './handlers.js';
 import { CHANNELS, isTrustedSender } from './validate.js';
 
 /**
- * Registers one ipcMain handler per channel. A call from anything other than playapp's own
+ * Registers one ipcMain handler per channel. A call from anything other than AltJam's own
  * settings page (app://settings/) is refused before its input is even looked at.
  */
 export function registerIpc(handlers: Handlers, log: (message: string) => void): void {

@@ -190,7 +190,7 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   {
     key: 'enterDwellSec',
     label: 'Wait before the first playlist',
-    help: 'How long you stay in a linked app before its playlist starts, when nothing from playapp is playing.',
+    help: 'How long you stay in a linked app before its playlist starts, when nothing from AltJam is playing.',
     ...TIMING_RULES.enterDwellMs,
   },
   {
@@ -202,7 +202,7 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   {
     key: 'overrideMin',
     label: 'Pause after you change the music yourself',
-    help: 'How long playapp leaves the music alone after you pick something else in Spotify.',
+    help: 'How long AltJam leaves the music alone after you pick something else in Spotify.',
     ...TIMING_RULES.manualOverrideMs,
   },
 ];
@@ -237,7 +237,7 @@ export function settingsChange(
   return Object.keys(errors).length > 0 ? { request: {}, errors } : { request, errors };
 }
 
-/** What mock mode is, for people who try or develop playapp without Spotify (D69). */
+/** What mock mode is, for people who try or develop AltJam without Spotify (D69). */
 export const MOCK_NOTE =
   'switching works, but nothing really plays. To use your own Spotify, see “With your own Spotify” in the README.';
 
@@ -303,7 +303,7 @@ export function setupProfile(profiles: readonly ProfileView[]): ProfileView | un
   return profiles.find((p) => p.apps.length > 0) ?? profiles[0];
 }
 
-/** The steps stay until a profile is active (D24): then playapp can switch music. */
+/** The steps stay until a profile is active (D24): then AltJam can switch music. */
 export function showSetup(profiles: readonly ProfileView[]): boolean {
   return !profiles.some((p) => p.active);
 }
@@ -323,7 +323,7 @@ export const OTHER_ACCOUNT_NOTE =
   'To use another Spotify account: sign out here, sign out of Spotify in your browser, then sign in again.';
 
 /**
- * The status dot under the playapp name (D42): playing (green, moving), running (green),
+ * The status dot under the AltJam name (D42): playing (green, moving), running (green),
  * held (amber: "Keep current music", "Paused by you" or a quiet profile) or off (grey: signed out or a problem).
  */
 export type StatusDot = 'playing' | 'running' | 'held' | 'off';

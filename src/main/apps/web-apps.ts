@@ -128,7 +128,7 @@ export type Helper = {
   on(event: 'error' | 'exit', listener: () => void): unknown;
 };
 
-/** Windows PowerShell (built in: no dependency). It ends by itself when its input closes, so also with playapp. */
+/** Windows PowerShell (built in: no dependency). It ends by itself when its input closes, so also with AltJam. */
 function startHelper(): Helper {
   return spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCRIPT], {
     windowsHide: true,
@@ -160,7 +160,7 @@ export class WebApps {
     return this.ask('all');
   }
 
-  /** Unanswered questions stay unanswered: playapp is quitting. */
+  /** Unanswered questions stay unanswered: AltJam is quitting. */
   stop(): void {
     this.starts = MAX_STARTS;
     for (const w of this.waiting) clearTimeout(w.timer);

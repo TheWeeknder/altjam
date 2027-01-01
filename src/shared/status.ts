@@ -5,7 +5,7 @@
 import type { FailReason } from './ipc.js';
 
 export const PLAYING = 'Playing: ';
-/** A quiet profile's app is in front: playapp paused the music (D65). */
+/** A quiet profile's app is in front: AltJam paused the music (D65). */
 export const QUIET = 'Quiet: ';
 export const PAUSED_BY_YOU = 'Paused by you';
 

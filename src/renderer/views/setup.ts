@@ -20,7 +20,7 @@ export function setupPanel(ui: Ui, act: Actions): HTMLElement | null {
     'section',
     { class: 'page now empty', 'data-key': 'page-setup' },
     setupLeads(ui) ? pageTitle('Get started') : h('h2', {}, 'Get started'),
-    h('p', { class: 'lede' }, 'playapp plays the right playlist for the app you’re using. Set it up in four steps.'),
+    h('p', { class: 'lede' }, 'AltJam plays the right playlist for the app you’re using. Set it up in four steps.'),
     h('ol', { class: 'card setup' }, steps.map((step) => setupStep(ui, step, step === next, act))),
     account.mode === 'mock' ? muted(`Mock mode: ${MOCK_NOTE}`) : null,
   );

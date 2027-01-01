@@ -1,4 +1,4 @@
-# playapp
+# AltJam
 
 A Windows-only tray app: it detects the focused desktop app and plays the Spotify playlist linked to that app's profile. Electron 45 + TypeScript (strict, NodeNext ESM), `node:sqlite`, Vitest, electron-builder (NSIS, per-user, unsigned).
 
@@ -52,7 +52,7 @@ The repo is public. Never put personal data or tokens in any committed file.
 - Never put a `python -` heredoc in Bash: it hangs.
 - PowerShell 5.1 file writes break the encoding: edit files with the Edit tool or sed.
 - Never run `asar extract-file` in the repo root: it writes into the current folder and once overwrote `package.json`.
-- The owner's `npm start` or installed playapp may be running: stop only processes you started.
+- The owner's `npm start` or installed AltJam may be running: stop only processes you started.
 
 ## Releases
 

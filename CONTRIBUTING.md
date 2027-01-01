@@ -1,4 +1,4 @@
-# Contributing to playapp
+# Contributing to AltJam
 
 Thanks for your interest! Bug reports, ideas and pull requests are all welcome.
 
@@ -7,13 +7,13 @@ Thanks for your interest! Bug reports, ideas and pull requests are all welcome.
 You need Windows 10 or 11 and Node.js 22. You don't need Spotify.
 
 ```
-git clone https://github.com/TheWeeknder/playapp.git
-cd playapp
+git clone https://github.com/TheWeeknder/altjam.git
+cd altjam
 npm install
 npm start
 ```
 
-This starts playapp in **mock mode**: it really detects your apps and switches between sample playlists, but nothing plays. The terminal shows what would have played. The window opens by itself the first time; after that, click the playapp icon in the tray.
+This starts AltJam in **mock mode**: it really detects your apps and switches between sample playlists, but nothing plays. The terminal shows what would have played. The window opens by itself the first time; after that, click the AltJam icon in the tray.
 
 To work on the Spotify side, see [With your own Spotify](README.md#with-your-own-spotify).
 
@@ -57,7 +57,7 @@ A few rules keep the project simple:
 
 ## Keep it private
 
-playapp sees which apps people use, so privacy comes first:
+AltJam sees which apps people use, so privacy comes first:
 
 - Never store or log window titles, tokens, email addresses, or song and artist names.
 - Never commit `.env`, tokens or a database.
@@ -65,6 +65,6 @@ playapp sees which apps people use, so privacy comes first:
 
 ## Report a bug
 
-Open an issue and say what you did, what you expected and what happened, with your Windows version. The log, `%APPDATA%\playapp\playapp.log`, often helps. It lists the apps you switched to, so read it before you share it.
+Open an issue and say what you did, what you expected and what happened, with your Windows version. The log, `%APPDATA%\altjam\altjam.log`, often helps. It lists the apps you switched to, so read it before you share it.
 
 By contributing, you agree that your work is shared under the [MIT licence](LICENSE).

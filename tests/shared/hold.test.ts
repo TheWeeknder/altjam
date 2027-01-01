@@ -15,9 +15,9 @@ describe('keep current music: words', () => {
 });
 
 describe('switching paused: words (D50)', () => {
-  it('says until when playapp will not switch', () => {
+  it('says until when AltJam will not switch', () => {
     expect(pauseText(1_000, (ms) => `T${ms}`)).toBe(
-      "You changed or paused the music in Spotify, so playapp won't switch playlists until T1000",
+      "You changed or paused the music in Spotify, so AltJam won't switch playlists until T1000",
     );
   });
 });

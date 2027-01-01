@@ -126,15 +126,15 @@ describe('ProfileService', () => {
     (app) => {
       const p = profiles.create('Focus');
       expect(errorOf(() => profiles.addApp(p.id, app)).message).toBe(
-        `${app} is a Windows shell window that playapp always ignores, so it can't be linked.`,
+        `${app} is a Windows shell window that AltJam always ignores, so it can't be linked.`,
       );
     },
   );
 
-  it("playapp's own process and ignored apps cannot be linked; explorer.exe can", () => {
+  it("AltJam's own process and ignored apps cannot be linked; explorer.exe can", () => {
     const p = profiles.create('Focus');
     expect(errorOf(() => profiles.addApp(p.id, 'Electron.exe')).message).toBe(
-      "Electron.exe is playapp itself, so it can't be linked.",
+      "Electron.exe is AltJam itself, so it can't be linked.",
     );
     expect(errorOf(() => profiles.addApp(p.id, 'spotify.exe')).message).toBe(
       'spotify.exe is on your ignore list. Remove it there first to link it.',
@@ -211,8 +211,8 @@ describe('ConfigService', () => {
   it('rolls a write back when the resulting config would be invalid', () => {
     const p = focusProfile();
     const before = configs.length;
-    // Bypass the service checks: write playapp's own process straight into the store.
-    expect(() => service.change(() => store.profiles.addApp(p.id, 'electron.exe'))).toThrow(/playapp itself/);
+    // Bypass the service checks: write AltJam's own process straight into the store.
+    expect(() => service.change(() => store.profiles.addApp(p.id, 'electron.exe'))).toThrow(/AltJam itself/);
     expect(store.profiles.get(p.id)?.apps).toEqual(['Code.exe']);
     expect(configs).toHaveLength(before);
   });
@@ -261,13 +261,13 @@ describe('SettingsService', () => {
     expect(settings.addIgnored('Spotify.exe')).toEqual(['Spotify.exe']);
   });
 
-  it('rejects ignoring a linked app, a built-in neutral window, playapp, or a duplicate', () => {
+  it('rejects ignoring a linked app, a built-in neutral window, AltJam, or a duplicate', () => {
     focusProfile();
     expect(errorOf(() => settings.addIgnored('code.exe')).message).toBe(
       'code.exe is in profile “Focus”. Remove it there first to ignore it.',
     );
-    expect(errorOf(() => settings.addIgnored('SearchHost.exe')).message).toBe('playapp always ignores SearchHost.exe already.');
-    expect(errorOf(() => settings.addIgnored('electron.exe')).message).toBe('playapp always ignores electron.exe already.');
+    expect(errorOf(() => settings.addIgnored('SearchHost.exe')).message).toBe('AltJam always ignores SearchHost.exe already.');
+    expect(errorOf(() => settings.addIgnored('electron.exe')).message).toBe('AltJam always ignores electron.exe already.');
     expect(errorOf(() => settings.addIgnored('SPOTIFY.EXE')).message).toBe('SPOTIFY.EXE is already on your ignore list.');
     expect(errorOf(() => settings.removeIgnored('Discord.exe')).code).toBe('notFound');
   });

@@ -2,7 +2,7 @@
  * The built-in neutral windows (D11, design doc section 5). Fixed: the user can't remove them,
  * and they can't be linked to a profile. Lower-case process names.
  * ShellExperienceHost / ShellHost: the tray overflow and notification area, which take focus when
- * the user opens playapp's tray icon (seen in the walking-skeleton logs).
+ * the user opens AltJam's tray icon (seen in the walking-skeleton logs).
  */
 export const NEUTRAL_APPS: ReadonlySet<string> = new Set([
   'searchhost.exe',

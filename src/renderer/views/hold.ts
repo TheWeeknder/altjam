@@ -26,7 +26,7 @@ export function holdCard(ui: Ui, act: Actions): HTMLElement {
     'section',
     { class: 'hold', 'aria-label': HOLD_NAME },
     h('h2', {}, HOLD_NAME),
-    h('p', { class: 'caption' }, "playapp won't switch playlists."),
+    h('p', { class: 'caption' }, "AltJam won't switch playlists."),
     h(
       'div',
       { class: 'chips' },
@@ -36,7 +36,7 @@ export function holdCard(ui: Ui, act: Actions): HTMLElement {
   );
 }
 
-/** The amber card while playapp isn't switching, with the button that ends it. */
+/** The amber card while AltJam isn't switching, with the button that ends it. */
 function onCard(ui: Ui, act: Actions, name: string, text: string, button: string): HTMLElement {
   return h(
     'section',

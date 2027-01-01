@@ -80,8 +80,8 @@ function receive(app: AppState): void {
   render();
 }
 
-window.playapp.onStateChanged(receive);
-window.playapp.onNowPlaying(receiveNowPlaying);
+window.altjam.onStateChanged(receive);
+window.altjam.onNowPlaying(receiveNowPlaying);
 setInterval(tick, 1000);
 const [first, current] = await Promise.all([invoke('state:get', undefined), invoke('nowplaying:get', undefined)]);
 if (current.ok) receiveNowPlaying(current.value);

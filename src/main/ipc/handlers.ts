@@ -56,9 +56,9 @@ export type HandlerDeps = {
   testPlayback: (coreProfileId: string, playlistUri: string) => Promise<PlayResult>;
   /** "Keep current music" (D31); its changes reach the window through the hold callback. */
   holdStart: (minutes: HoldMinutes) => HoldView;
-  /** "Let playapp switch again". */
+  /** "Let AltJam switch again". */
   holdStop: () => HoldView;
-  /** "Start playapp when I sign in to Windows" (D34); throws `unavailable` when not packaged. */
+  /** "Start AltJam when I sign in to Windows" (D34); throws `unavailable` when not packaged. */
   setStartup: (on: boolean) => StartupView;
   /** The switch notifications (D45): saves the setting and returns it. */
   setNotifications: (on: boolean) => boolean;
@@ -78,10 +78,10 @@ const FAILURE_MESSAGES: Record<FailReason, string> = {
   signedOut: 'Sign in to Spotify first.',
   spotifyNotOpen: 'Open the Spotify app on this PC, then try again.',
   premiumRequired: 'Playback needs Spotify Premium.',
-  notAllowlisted: "This Spotify account isn't allowed to use playapp yet: it must be added to the app in the Spotify developer dashboard.",
+  notAllowlisted: "This Spotify account isn't allowed to use AltJam yet: it must be added to the app in the Spotify developer dashboard.",
   notAllowedNow: "Spotify doesn't allow that right now.",
   quotaExceeded: QUOTA_MESSAGE,
-  error: "Spotify didn't answer as expected. Details are in playapp.log.",
+  error: "Spotify didn't answer as expected. Details are in altjam.log.",
 };
 
 type Runs = { [C in Channel]: (request: Request<C>) => Response<C> | Promise<Response<C>> };
@@ -114,7 +114,7 @@ const CHANGES: ReadonlySet<Channel> = new Set<Channel>([
 export function createHandlers(deps: HandlerDeps): Handlers {
   const { profiles, settings } = deps;
 
-  /** Apps that can be picked: never the built-in neutral windows or playapp itself. */
+  /** Apps that can be picked: never the built-in neutral windows or AltJam itself. */
   const pickable = (app: AppChoice) => {
     const key = appKey(app.processName);
     return !NEUTRAL_APPS.has(key) && key !== appKey(deps.ownProcess);
@@ -248,7 +248,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
           };
         }
         deps.log(`ipc ${channel} failed: ${error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error'}`);
-        return { ok: false, error: { code: 'internal', message: 'Something went wrong. Details are in playapp.log.' } };
+        return { ok: false, error: { code: 'internal', message: 'Something went wrong. Details are in altjam.log.' } };
       }
     };
   }

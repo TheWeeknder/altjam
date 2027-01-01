@@ -25,10 +25,10 @@ function timings(ui: Ui, act: Actions): HTMLElement {
   const current = ui.app.settings;
   return card(
     'Timings',
-    'How long playapp waits before it switches the music.',
+    'How long AltJam waits before it switches the music.',
     h(
       'form',
-      // novalidate: playapp's own messages, which stay on screen, instead of the browser's pop-up.
+      // novalidate: AltJam's own messages, which stay on screen, instead of the browser's pop-up.
       { class: 'fields', novalidate: true, onsubmit: submit(() => act.saveSettings()) },
       SETTING_FIELDS.map((field) => {
         const error = ui.settingErrors[field.key];
@@ -105,13 +105,13 @@ function ignoreList(ui: Ui, act: Actions): HTMLElement {
       'details',
       {},
       h('summary', {}, 'Always ignored'),
-      muted('Parts of Windows and playapp itself. These are built in and can’t be changed.'),
+      muted('Parts of Windows and AltJam itself. These are built in and can’t be changed.'),
       h(
         'ul',
         { class: 'list' },
         builtIn.map((app) => h('li', {}, h('span', {}, app))),
         h('li', {}, h('span', {}, `explorer.exe, only these windows: ${explorerOverlays.join(', ')}`)),
-        h('li', {}, h('span', {}, `${ownProcess} (playapp itself)`)),
+        h('li', {}, h('span', {}, `${ownProcess} (AltJam itself)`)),
       ),
     ),
   );
@@ -122,7 +122,7 @@ function startup(ui: Ui, act: Actions): HTMLElement {
   return card(
     'Start with Windows',
     'So it’s ready before you open your first app.',
-    checkboxRow('Start playapp when I sign in to Windows', on, (value) => act.setStartup(value), !available),
+    checkboxRow('Start AltJam when I sign in to Windows', on, (value) => act.setStartup(value), !available),
     available ? null : muted('Only in the packaged app (npm run package).'),
     errorFor(ui, 'startup'),
   );
@@ -132,7 +132,7 @@ function account(ui: Ui, act: Actions): HTMLElement {
   const view = ui.app.account;
   return card(
     'Spotify account',
-    'The account playapp plays your playlists with.',
+    'The account AltJam plays your playlists with.',
     h(
       'div',
       { class: 'row' },
@@ -148,8 +148,8 @@ function account(ui: Ui, act: Actions): HTMLElement {
 function notifications(ui: Ui, act: Actions): HTMLElement {
   return card(
     'Notifications',
-    'playapp can tell you when it changes the music.',
-    checkboxRow('Show a notification when playapp switches or pauses', ui.app.notifications, (on) => act.setNotifications(on)),
+    'AltJam can tell you when it changes the music.',
+    checkboxRow('Show a notification when AltJam switches or pauses', ui.app.notifications, (on) => act.setNotifications(on)),
     errorFor(ui, 'notifications'),
   );
 }
@@ -180,7 +180,7 @@ function textSize(ui: Ui, act: Actions): HTMLElement {
 function glass(ui: Ui, act: Actions): HTMLElement {
   return card(
     'Window glass',
-    'How much of your desktop shows through playapp. Needs Windows 11 with Transparency effects on.',
+    'How much of your desktop shows through AltJam. Needs Windows 11 with Transparency effects on.',
     choices('Window glass', GLASS_LEVELS, GLASS_NAMES, ui.app.glass, (level) => act.setGlass(level)),
     errorFor(ui, 'glass'),
   );

@@ -1,7 +1,7 @@
 import type { FailReason } from '../../shared/ipc.js';
 
 /** For 'quotaExceeded' (D59), in the window and in notifications. */
-export const QUOTA_MESSAGE = "playapp has reached Spotify's limit for now. It can take a few hours to clear.";
+export const QUOTA_MESSAGE = "AltJam has reached Spotify's limit for now. It can take a few hours to clear.";
 
 export type PlayResult =
   | { outcome: 'ok' }

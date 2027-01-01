@@ -53,10 +53,10 @@ const LIST_MAX_AGE_MS = 60 * 60_000;
  */
 export class SpotifyProvider implements MusicProvider, PlaylistSource {
   readonly name = 'spotify';
-  private lastStarted: string | null = null; // the playlist playapp last started this session
+  private lastStarted: string | null = null; // the playlist AltJam last started this session
   private premiumRequired = false; // after PREMIUM_REQUIRED, stop calling until the next sign-in
   private listed: { at: number; playlists: PlaylistChoice[] } | null = null;
-  /** What playapp paused for a quiet profile (D65), until the next play. `context` as Spotify gave it. */
+  /** What AltJam paused for a quiet profile (D65), until the next play. `context` as Spotify gave it. */
   private quieted: { context: string | null } | null = null;
   /** Where each playlist was left, by its URI (D63). In memory only, never logged. */
   private readonly places = new Map<string, Place>();
@@ -222,8 +222,8 @@ export class SpotifyProvider implements MusicProvider, PlaylistSource {
       const playing = player.is_playing === true;
       if (context === uri && playing) return { outcome: 'ok' }; // already playing: sending play would restart it
 
-      // Only after playapp's first successful play, not right after "Resume switching", and not when
-      // the music is still paused as playapp left it for a quiet profile.
+      // Only after AltJam's first successful play, not right after "Resume switching", and not when
+      // the music is still paused as AltJam left it for a quiet profile.
       const pausedByUs = !playing && this.quieted !== null && this.quieted.context === context;
       const checkOverride = !force && this.lastStarted !== null && !pausedByUs;
       if (checkOverride && (!playing || context !== this.lastStarted)) return { outcome: 'overridden' };

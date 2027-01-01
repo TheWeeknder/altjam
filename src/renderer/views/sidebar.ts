@@ -8,7 +8,7 @@ import { holdCard } from './hold.js';
 import { controlRow } from './now-playing.js';
 
 /**
- * The sidebar (D42): playapp's name and status, Now playing, the profiles as cards with a
+ * The sidebar (D42): AltJam's name and status, Now playing, the profiles as cards with a
  * New profile button, the Now Playing box (D46), Keep current music, and Settings.
  */
 export function sidebar(ui: Ui, act: Actions): HTMLElement {
@@ -19,11 +19,11 @@ export function sidebar(ui: Ui, act: Actions): HTMLElement {
     h(
       'div',
       { class: 'brand' },
-      h('img', { class: 'brand-icon', src: 'playapp-icon.svg', alt: '' }),
+      h('img', { class: 'brand-icon', src: 'altjam-icon.svg', alt: '' }),
       h(
         'div',
         {},
-        h('strong', {}, 'playapp'),
+        h('strong', {}, 'AltJam'),
         h('span', { class: 'status', role: 'status' }, h('span', { class: `dot ${statusDot(ui.app)}`, 'aria-hidden': 'true' }), ui.app.trayStatus),
       ),
     ),

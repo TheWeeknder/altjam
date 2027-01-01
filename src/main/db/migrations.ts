@@ -93,8 +93,8 @@ export function migrate(db: Db, migrations: readonly Migration[], beforeMigrate:
   const current = db.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
   if (current > latest) {
     throw new Error(
-      `playapp.db has schema version ${current}, but this playapp only knows up to version ${latest}. ` +
-        'Use a newer playapp.',
+      `altjam.db has schema version ${current}, but this AltJam only knows up to version ${latest}. ` +
+        'Use a newer AltJam.',
     );
   }
   if (current === latest) return;

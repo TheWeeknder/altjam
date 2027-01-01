@@ -4,7 +4,7 @@
  */
 
 export const HOLD_NAME = 'Keep current music';
-export const RELEASE_LABEL = 'Let playapp switch again';
+export const RELEASE_LABEL = 'Let AltJam switch again';
 
 /** The timer choices in minutes; null = until the user turns it off. */
 export const HOLD_PRESETS_MIN = [30, 60, 120] as const;
@@ -34,7 +34,7 @@ export const PAUSE_NAME = 'Switching paused';
 export const RESUME_LABEL = 'Resume switching';
 
 export function pauseText(until: number, formatTime: (ms: number) => string): string {
-  return `You changed or paused the music in Spotify, so playapp won't switch playlists until ${formatTime(until)}`;
+  return `You changed or paused the music in Spotify, so AltJam won't switch playlists until ${formatTime(until)}`;
 }
 
 /** Hours and minutes in the user's own format. */

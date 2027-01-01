@@ -6,10 +6,13 @@ export type LoginItems = {
   /** `executableWillLaunchAtLogin`: on, and not turned off in Task Manager or Windows Settings. */
   willLaunch: () => boolean;
   set: (openAtLogin: boolean) => void;
+  /** The entries for playapp.exe, AltJam's old name (D71), and a way to remove one. */
+  oldEntries: () => { name: string; enabled: boolean }[];
+  remove: (name: string) => void;
 };
 
 /**
- * "Start playapp when I sign in to Windows" (D34). Stored only in Windows' own startup list,
+ * "Start AltJam when I sign in to Windows" (D34). Stored only in Windows' own startup list,
  * never in the database. Only the packaged app can register: `npm start` runs electron.exe from
  * the repo, which must never start at login.
  */
@@ -21,6 +24,15 @@ export class Startup {
 
   view(): StartupView {
     return this.packaged ? { available: true, on: this.items.willLaunch() } : { available: false, on: false };
+  }
+
+  /** Takes over from playapp (D71), whose program the update has removed: still on if it was on. */
+  replaceOld(): void {
+    if (!this.packaged) return;
+    for (const old of this.items.oldEntries()) {
+      if (old.enabled) this.items.set(true);
+      this.items.remove(old.name);
+    }
   }
 
   set(on: boolean): StartupView {

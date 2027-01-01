@@ -293,7 +293,7 @@ describe('handlers', () => {
       ok: false,
       error: {
         code: 'invalid',
-        message: "SearchHost.exe is a Windows shell window that playapp always ignores, so it can't be linked.",
+        message: "SearchHost.exe is a Windows shell window that AltJam always ignores, so it can't be linked.",
         field: 'processName',
       },
     });
@@ -321,7 +321,7 @@ describe('handlers', () => {
     expect((await value(handlers['ignored:remove']({ processName: 'spotify.exe' }))).ignoredApps).toEqual(['Discord.exe']);
   });
 
-  it('app pickers leave out the built-in neutral windows and playapp itself', async () => {
+  it('app pickers leave out the built-in neutral windows and AltJam itself', async () => {
     expect(await value(handlers['apps:recent'](undefined))).toEqual([
       { processName: 'msedge.exe', description: null },
       { processName: 'Code.exe', description: null },
@@ -444,7 +444,7 @@ describe('handlers', () => {
   it('an unexpected error returns a generic message and is logged', async () => {
     db.close(); // every database call now throws
     const result = await handlers['profiles:create']({ name: 'Focus' });
-    expect(result).toEqual({ ok: false, error: { code: 'internal', message: 'Something went wrong. Details are in playapp.log.' } });
+    expect(result).toEqual({ ok: false, error: { code: 'internal', message: 'Something went wrong. Details are in altjam.log.' } });
     expect(logs[0]).toMatch(/^ipc profiles:create failed: /);
     db = Db.open(':memory:'); // for afterEach
   });

@@ -8,7 +8,7 @@ export type ConfigInput = {
   manualOverrideMs?: number;
   /** Apps that are invisible to switching (like neutral windows). Replaces the default list. */
   ignoredApps?: string[];
-  /** playapp's own process name, so clicking its tray menu doesn't cancel a dwell. */
+  /** AltJam's own process name, so clicking its tray menu doesn't cancel a dwell. */
   ownProcess?: string;
 };
 
@@ -50,11 +50,11 @@ export function createConfig(input: ConfigInput): Config {
     for (const app of profile.apps) {
       const key = appKey(app);
       if (key === ownProcess) {
-        throw new Error(`App "${app}" is playapp itself and can't be in profile "${profile.id}".`);
+        throw new Error(`App "${app}" is AltJam itself and can't be in profile "${profile.id}".`);
       }
       if (NEUTRAL_APPS.has(key)) {
         throw new Error(
-          `App "${app}" is a Windows shell window that playapp always ignores, so it can't be in profile "${profile.id}".`,
+          `App "${app}" is a Windows shell window that AltJam always ignores, so it can't be in profile "${profile.id}".`,
         );
       }
       if (ignoredApps.has(key)) {

@@ -13,7 +13,7 @@ let root: string;
 let where: { repoDir: string; dataDir: string; distDir: string };
 
 beforeEach(() => {
-  root = mkdtempSync(path.join(tmpdir(), 'playapp-client-id-'));
+  root = mkdtempSync(path.join(tmpdir(), 'altjam-client-id-'));
   where = { repoDir: path.join(root, 'repo'), dataDir: path.join(root, 'data'), distDir: path.join(root, 'repo', 'dist') };
   for (const dir of Object.values(where)) mkdirSync(dir, { recursive: true });
 });

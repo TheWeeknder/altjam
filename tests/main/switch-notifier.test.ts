@@ -33,7 +33,7 @@ describe('switchNotice (D45)', () => {
   it('says switching is paused, and for how long, when the user picked the music (D49)', () => {
     expect(switchNotice({ outcome: 'overridden' }, profile, 5)).toEqual({
       title: 'You paused/changed the music.',
-      body: 'playapp will now pause switching for 5 minutes. Click here to resume or extend pause in settings.',
+      body: 'AltJam will now pause switching for 5 minutes. Click here to resume or extend pause in settings.',
     });
     expect(switchNotice({ outcome: 'overridden' }, profile, 1).body).toMatch(/for 1 minute\. /);
   });
@@ -54,7 +54,7 @@ describe('SwitchNotifier with a quiet profile (D65)', () => {
     notifier.played(OK, profile, true);
     expect(shown).toEqual([]);
     notifier.played(signedOut, profile, true);
-    expect(shown).toEqual([{ title: "The music didn't pause", body: 'Sign in to Spotify in playapp.' }]);
+    expect(shown).toEqual([{ title: "The music didn't pause", body: 'Sign in to Spotify in AltJam.' }]);
     expect(logs).toEqual(['notify: problem (signedOut)']);
   });
 
@@ -103,7 +103,7 @@ describe('SwitchNotifier', () => {
     setMinutes(1);
     notifier.played({ outcome: 'overridden' }, profile);
     expect(shown.map((n) => n.title)).toEqual(['You paused/changed the music.', 'Switching again', 'You paused/changed the music.']);
-    expect(shown[1]?.body).toBe('playapp will follow your apps again.');
+    expect(shown[1]?.body).toBe('AltJam will follow your apps again.');
     expect(shown[2]?.body).toMatch(/for 1 minute\. /);
     expect(logs).toEqual(['notify: paused', 'notify: switching again', 'notify: paused']);
   });

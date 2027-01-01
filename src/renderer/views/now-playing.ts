@@ -9,9 +9,9 @@ const PROBLEMS: Record<Exclude<NowPlayingProblem, 'signedOut'>, [string, string]
   premiumRequired: ['Spotify Premium needed', 'Spotify only lets apps control playback for Premium accounts.'],
   notAllowlisted: ['Account not allowed yet', 'This Spotify account must be added to the app in the Spotify developer dashboard.'],
   notAllowedNow: ["Spotify doesn't allow that right now", 'Try again in a moment.'],
-  quotaExceeded: ["Spotify's limit is reached", 'It can take a few hours to clear. playapp will try again by itself.'],
-  spotifyNotOpen: ['Spotify isn’t open', 'Open the Spotify app on this PC. If you stay in your app, playapp tries again for a few minutes.'],
-  error: ["Spotify didn't answer as expected", 'Details are in playapp.log. playapp will try again by itself.'],
+  quotaExceeded: ["Spotify's limit is reached", 'It can take a few hours to clear. AltJam will try again by itself.'],
+  spotifyNotOpen: ['Spotify isn’t open', 'Open the Spotify app on this PC. If you stay in your app, AltJam tries again for a few minutes.'],
+  error: ["Spotify didn't answer as expected", 'Details are in altjam.log. AltJam will try again by itself.'],
 };
 
 /** The main page (D43): what Spotify is playing, with its album cover and controls. */
@@ -28,7 +28,7 @@ function emptyState(ui: Ui, view: Exclude<NowPlayingView, Track>, act: Actions):
       'div',
       { class: 'card' },
       h('h2', {}, 'Sign in to Spotify'),
-      h('p', { class: 'lede' }, 'playapp needs your Spotify account to play your playlists and show what’s playing.'),
+      h('p', { class: 'lede' }, 'AltJam needs your Spotify account to play your playlists and show what’s playing.'),
       h('button', { type: 'button', class: 'primary', onclick: () => act.signIn() }, 'Sign in to Spotify'),
       errorFor(ui, 'account'),
     );

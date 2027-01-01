@@ -171,7 +171,7 @@ class SqliteSettings implements SettingsRepository {
     const row = this.db.get<SettingsRow>(
       'SELECT enter_dwell_ms, leave_dwell_ms, manual_override_ms FROM settings WHERE id = 1',
     );
-    if (row === undefined) throw new Error('The settings row is missing from playapp.db.');
+    if (row === undefined) throw new Error('The settings row is missing from altjam.db.');
     return {
       enterDwellMs: row.enter_dwell_ms,
       leaveDwellMs: row.leave_dwell_ms,

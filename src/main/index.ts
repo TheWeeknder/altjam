@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app, nativeImage, Notification, shell, systemPreferences } from 'electron';
+import { app, dialog, nativeImage, Notification, shell, systemPreferences } from 'electron';
 import { accentColor, accountView, buildAppState } from './app-state.js';
 import { AppNames } from './apps/app-names.js';
 import { RecentApps } from './apps/recent-apps.js';
@@ -22,6 +22,7 @@ import { Covers } from './music/covers.js';
 import { PlaylistLengths } from './music/lengths.js';
 import { setupMusic } from './music/setup.js';
 import { NowPlaying } from './now-playing.js';
+import { moveOldData } from './old-name.js';
 import { PlayController } from './play-controller.js';
 import { realScheduler } from './scheduler.js';
 import { Startup } from './startup.js';
@@ -35,14 +36,14 @@ import { registerAppScheme, serveAppProtocol, SettingsWindow } from './window/se
 
 // Kept at module level so the tray icon isn't garbage-collected.
 let tray: AppTray | undefined;
-// The last notification, so its click still opens playapp after the toast has moved to the notification centre.
+// The last notification, so its click still opens AltJam after the toast has moved to the notification centre.
 let lastNotice: Notification | undefined;
 
-logToFile(app.getPath('userData'));
-
-// One copy only (D32): a second one would share playapp.db and switch music too. The lock is per
+// One copy only (D32): a second one would share altjam.db and switch music too. The lock is per
 // userData folder and exe name, so `npm start` (electron.exe) doesn't block the packaged app.
-if (!app.requestSingleInstanceLock()) {
+if (!takeOldData()) {
+  app.exit();
+} else if (!app.requestSingleInstanceLock()) {
   log('another copy is running, so this one quits');
   app.quit();
 } else {
@@ -59,11 +60,31 @@ if (!app.requestSingleInstanceLock()) {
     });
 }
 
+/** Moves playapp's data here on the first start with the new name (D71), then starts the log. */
+function takeOldData(): boolean {
+  const dataDir = app.getPath('userData');
+  try {
+    const moved = moveOldData(dataDir);
+    logToFile(dataDir);
+    if (moved) log("playapp's data folder is now AltJam's");
+    return true;
+  } catch (error) {
+    console.log(`could not move playapp's data: ${String(error)}`); // no log file: the folder must stay empty
+    dialog.showErrorBox(
+      'Close playapp first',
+      "AltJam is playapp's new name. It can't take over your profiles while playapp is open.\n\n" +
+        'Right-click the playapp icon in the tray, choose Quit, then start AltJam again.',
+    );
+    return false;
+  }
+}
+
 async function main(): Promise<void> {
   const dataDir = app.getPath('userData');
   // Windows shows toasts only for an app ID that a Start menu shortcut carries (D45): the installer's,
   // the electron-builder appId. `npm start` has its own (D55): Electron makes an Electron.lnk with the
   // ID in use, and with the installed app's ID, that app's toasts would show Electron's icon and name.
+  // The ID keeps the old name (D71), so Windows and the installer see an update of the same app.
   app.setAppUserModelId(app.isPackaged ? 'dev.playapp.app' : 'dev.playapp.app.dev');
   // .env: the repo root in dev, the userData folder when packaged.
   const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
@@ -71,14 +92,14 @@ async function main(): Promise<void> {
   const clientId = resolveClientId({ packaged: app.isPackaged, repoDir: app.getAppPath(), dataDir, distDir });
   const music = await setupMusic(clientId?.id ?? null, dataDir, (text) => stateHub.setStatus(text));
   log(
-    `playapp starting (settings from ${settingsDir}, provider: ${music.provider.name}` +
+    `AltJam starting (settings from ${settingsDir}, provider: ${music.provider.name}` +
       `${clientId === null ? '' : `, Client ID: ${clientId.source}`})`,
   );
 
-  // Profiles and settings live in userData/playapp.db (D8), never in the repo.
-  // electron.exe in dev, playapp.exe packaged: its tray menu takes focus and must not cancel a dwell.
+  // Profiles and settings live in userData/altjam.db (D8), never in the repo.
+  // electron.exe in dev, AltJam.exe packaged: its tray menu takes focus and must not cancel a dwell.
   const ownProcess = path.win32.basename(process.execPath);
-  const db = Db.open(path.join(dataDir, 'playapp.db'));
+  const db = Db.open(path.join(dataDir, 'altjam.db'));
   const store = createSqliteStore(db);
   const configService = new ConfigService(store, ownProcess);
   const profiles = new ProfileService(store, configService, ownProcess);
@@ -104,7 +125,11 @@ async function main(): Promise<void> {
   const startup = new Startup(app.isPackaged, {
     willLaunch: () => app.getLoginItemSettings().executableWillLaunchAtLogin,
     set: (openAtLogin) => app.setLoginItemSettings({ openAtLogin }),
+    oldEntries: () =>
+      app.getLoginItemSettings({ path: path.join(path.dirname(process.execPath), 'playapp.exe') }).launchItems,
+    remove: (name) => app.setLoginItemSettings({ openAtLogin: false, name }),
   });
+  startup.replaceOld();
   const notifySetting = new NotifySetting(store.meta); // D45, on unless turned off
   const glass = glassSetting(store.meta); // D47
   const textSize = textSizeSetting(store.meta); // D68
@@ -204,7 +229,7 @@ async function main(): Promise<void> {
     log(`hold: on (${minutes === null ? 'until turned off' : `${minutes} min`})`);
     return holdView(switcher.holdState());
   };
-  /** Resume and "Let playapp switch again": ends the hold and the manual-override pause. */
+  /** Resume and "Let AltJam switch again": ends the hold and the manual-override pause. */
   const letSwitchAgain = (source: string): HoldView => {
     const resumed = player.resume();
     releasingByUser = true;
@@ -261,7 +286,7 @@ async function main(): Promise<void> {
       },
       testPlayback: (profileId, uri) => player.test(profileId, uri),
       holdStart: (minutes) => startHold(minutes, 'window'),
-      holdStop: () => letSwitchAgain('window: let playapp switch again'),
+      holdStop: () => letSwitchAgain('window: let AltJam switch again'),
       setStartup: (on) => {
         const view = startup.set(on);
         log(`start with Windows: ${view.on ? 'on' : 'off'}`);
@@ -317,7 +342,7 @@ async function main(): Promise<void> {
   }
 }
 
-/** A Windows notification with the playapp icon (D45); a click on it runs `onClick`. */
+/** A Windows notification with the AltJam icon (D45); a click on it runs `onClick`. */
 function showNotice(notice: Notice, onClick: () => void): void {
   if (!Notification.isSupported()) return;
   const icon = nativeImage.createFromPath(path.join(app.getAppPath(), 'assets', 'icon.ico'));

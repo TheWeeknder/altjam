@@ -7,7 +7,7 @@ export type TrayActions = {
   onSignIn: () => void;
   /** "Keep current music" with a timer, or until turned off (null). */
   onHold: (minutes: HoldMinutes) => void;
-  /** "Resume switching" / "Let playapp switch again": ends the hold and the override pause. */
+  /** "Resume switching" / "Let AltJam switch again": ends the hold and the override pause. */
   onResume: () => void;
   onQuit: () => void;
 };
@@ -20,8 +20,8 @@ export type AppTray = {
 };
 
 /**
- * The tray icon: a click opens playapp; tooltip + right-click menu with a status line, Open playapp, Sign in, Keep current music
- * (or, while it's on, its status and "Let playapp switch again"), Resume and Quit.
+ * The tray icon: a click opens AltJam; tooltip + right-click menu with a status line, Open AltJam, Sign in, Keep current music
+ * (or, while it's on, its status and "Let AltJam switch again"), Resume and Quit.
  */
 export function createTray(actions: TrayActions): AppTray {
   const icon = nativeImage.createFromPath(path.join(app.getAppPath(), 'assets', 'tray.png'));
@@ -45,13 +45,13 @@ export function createTray(actions: TrayActions): AppTray {
       : [{ label: RELEASE_LABEL, click: actions.onResume }];
 
   const rebuild = () => {
-    tray.setToolTip(`playapp: ${status}${hold === null ? '' : ' · keeping current music'}`);
+    tray.setToolTip(`AltJam: ${status}${hold === null ? '' : ' · keeping current music'}`);
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: status, enabled: false },
         ...(hold === null ? [] : [{ label: hold, enabled: false }]),
         { type: 'separator' },
-        { label: 'Open playapp', click: actions.onOpenSettings },
+        { label: 'Open AltJam', click: actions.onOpenSettings },
         { label: 'Sign in to Spotify', click: actions.onSignIn },
         ...holdItems(),
         { type: 'separator' },

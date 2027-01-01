@@ -71,7 +71,7 @@ export class SettingsWindow {
       width: 1000,
       height: 800,
       show: false,
-      title: 'playapp',
+      title: 'AltJam',
       // The packaged exe already carries it; this covers `npm start` (D40).
       icon: path.join(app.getAppPath(), 'assets', 'icon.ico'),
       autoHideMenuBar: true,

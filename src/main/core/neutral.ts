@@ -4,7 +4,7 @@ import type { Config, FocusInput } from './types.js';
 
 /**
  * True for windows that must be ignored completely: they never start, cancel or reset a timer.
- * That's the built-in shell windows (neutral-apps.ts), playapp's own process (its tray menu) and the user's
+ * That's the built-in shell windows (neutral-apps.ts), AltJam's own process (its tray menu) and the user's
  * ignore list (config.ignoredApps). This file is the ONLY place in the module that reads a window title.
  */
 export function isNeutral(input: FocusInput, config: Config): boolean {

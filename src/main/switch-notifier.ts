@@ -3,17 +3,17 @@ import { plural } from '../shared/plural.js';
 import type { MetaRepository } from './data/repositories.js';
 import { QUOTA_MESSAGE, type PlayResult } from './music/music-provider.js';
 
-/** A Windows notification's text. Names are shown, never logged or stored by playapp (D45). */
+/** A Windows notification's text. Names are shown, never logged or stored by AltJam (D45). */
 export type Notice = { title: string; body: string };
 
 const PROBLEMS: Record<FailReason, string> = {
-  signedOut: 'Sign in to Spotify in playapp.',
+  signedOut: 'Sign in to Spotify in AltJam.',
   spotifyNotOpen: "Spotify isn't open. Open the Spotify app on this PC.",
   premiumRequired: 'Spotify only lets apps start music for Premium accounts.',
-  notAllowlisted: "This Spotify account isn't allowed to use playapp yet.",
-  notAllowedNow: "Spotify didn't allow it right now. playapp will try again on your next switch.",
+  notAllowlisted: "This Spotify account isn't allowed to use AltJam yet.",
+  notAllowedNow: "Spotify didn't allow it right now. AltJam will try again on your next switch.",
   quotaExceeded: QUOTA_MESSAGE,
-  error: 'Details are in playapp.log.',
+  error: 'Details are in altjam.log.',
 };
 
 /** The notification for an automatic play. 'overridden' paused switching for `pauseMinutes` (D49). */
@@ -26,7 +26,7 @@ export function switchNotice(
   if (result.outcome === 'overridden') {
     return {
       title: 'You paused/changed the music.',
-      body: `playapp will now pause switching for ${plural(pauseMinutes, 'minute')}. Click here to resume or extend pause in settings.`,
+      body: `AltJam will now pause switching for ${plural(pauseMinutes, 'minute')}. Click here to resume or extend pause in settings.`,
     };
   }
   if (result.outcome === 'failed') {
@@ -40,7 +40,7 @@ export function switchNotice(
 
 /** The manual-override pause ran out by itself (D49). */
 export function pauseOverNotice(): Notice {
-  return { title: 'Switching again', body: 'playapp will follow your apps again.' };
+  return { title: 'Switching again', body: 'AltJam will follow your apps again.' };
 }
 
 type NotifierDeps = {
@@ -83,7 +83,7 @@ export class SwitchNotifier {
 
 const KEY = 'notifySwitches';
 
-/** "Show a notification when playapp switches or pauses": on unless turned off, kept in the meta table. */
+/** "Show a notification when AltJam switches or pauses": on unless turned off, kept in the meta table. */
 export class NotifySetting {
   constructor(private readonly meta: MetaRepository) {}
 

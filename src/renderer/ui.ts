@@ -146,7 +146,7 @@ export type Actions = {
   showRunningPage(page: number): void;
   /** Opens the playlist picker, loading the list if it isn't there yet, or closes it. */
   showPicker(open: boolean): void;
-  /** fresh: ask Spotify again; otherwise playapp may still have the list (D59). */
+  /** fresh: ask Spotify again; otherwise AltJam may still have the list (D59). */
   loadPlaylists(fresh?: boolean): void;
   /** Without arguments: the pasted link or URI. */
   setPlaylist(choice?: PlaylistChoiceView): void;
@@ -170,13 +170,13 @@ export type Actions = {
   unignoreApp(processName: string): void;
   signIn(): void;
   signOut(): void;
-  /** "Start playapp when I sign in to Windows" (D34). */
+  /** "Start AltJam when I sign in to Windows" (D34). */
   setStartup(on: boolean): void;
   setNotifications(on: boolean): void;
   setGlass(level: GlassLevel): void;
   setTextSize(size: TextSize): void;
   /** "Keep current music" with a timer, or until turned off (null). */
   startHold(minutes: HoldMinutes): void;
-  /** "Let playapp switch again". */
+  /** "Let AltJam switch again". */
   releaseHold(): void;
 };

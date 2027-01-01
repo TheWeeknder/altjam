@@ -38,7 +38,7 @@ export class SettingsService {
     return this.config.change(() => {
       const key = appKey(app);
       if (NEUTRAL_APPS.has(key) || key === appKey(this.ownProcess)) {
-        throw new ValidationError('conflict', `playapp always ignores ${app} already.`, 'processName');
+        throw new ValidationError('conflict', `AltJam always ignores ${app} already.`, 'processName');
       }
       if (this.store.ignoredApps.has(app)) {
         throw new ValidationError('conflict', `${app} is already on your ignore list.`, 'processName');

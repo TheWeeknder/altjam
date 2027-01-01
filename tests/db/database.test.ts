@@ -9,9 +9,9 @@ const open: Db[] = [];
 const dirs: string[] = [];
 
 function tempFile(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), 'playapp-db-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'altjam-db-'));
   dirs.push(dir);
-  return path.join(dir, 'playapp.db');
+  return path.join(dir, 'altjam.db');
 }
 function openDb(file: string, migrations?: readonly Migration[]): Db {
   const db = Db.open(file, migrations);
@@ -81,7 +81,7 @@ describe('Db.open and migrations', () => {
     const file = tempFile();
     openDb(file, [...MIGRATIONS, next]).close();
     expect(() => openDb(file)).toThrow(
-      `playapp.db has schema version ${LATEST + 1}, but this playapp only knows up to version ${LATEST}`,
+      `altjam.db has schema version ${LATEST + 1}, but this AltJam only knows up to version ${LATEST}`,
     );
   });
 

@@ -1,12 +1,12 @@
 <img src="assets/icon.svg" alt="" width="72">
 
-# playapp
+# AltJam
 
 **Switch apps, and your Spotify playlist switches too.**
 
-playapp is a Windows tray app. You link apps to a playlist once, for example your code editor to a focus playlist and your games to something louder. When you move from one to the other, the music follows.
+AltJam is a Windows tray app. You link apps to a playlist once, for example your code editor to a focus playlist and your games to something louder. When you move from one to the other, the music follows.
 
-![playapp's Now playing page, with a profile for each activity in the sidebar](docs/images/now-playing.png)
+![AltJam's Now playing page, with a profile for each activity in the sidebar](docs/images/now-playing.png)
 
 ## What it does
 
@@ -14,7 +14,7 @@ playapp is a Windows tray app. You link apps to a playlist once, for example you
 - **No accidental switches:** an app has to stay in front for 5 seconds (adjustable) before the music changes, so a quick Alt-Tab does nothing.
 - **Picks up where you left off:** going back to an app continues its playlist at the same song.
 - **Quiet profiles:** pause the music for calls and videos instead of playing a playlist.
-- **Your choice wins:** if you change the music yourself in Spotify, playapp notices and leaves it alone for a while.
+- **Your choice wins:** if you change the music yourself in Spotify, AltJam notices and leaves it alone for a while.
 - **Keep current music:** stop all switching for 30 minutes, 1 hour, 2 hours or until you turn it off.
 - **Player controls:** play, pause, skip and volume, in the same window.
 - **Easy to read and use:** three text sizes, everything works with the keyboard, and controls are labelled for screen readers.
@@ -26,8 +26,8 @@ playapp is a Windows tray app. You link apps to a playlist once, for example you
 You need Windows 10 or 11 and Node.js 22 (tested on 22.19). The first start also downloads Electron, so it takes a little longer.
 
 ```
-git clone https://github.com/TheWeeknder/playapp.git
-cd playapp
+git clone https://github.com/TheWeeknder/altjam.git
+cd altjam
 npm install
 npm start
 ```
@@ -40,7 +40,7 @@ There is no public download, because Spotify limits a personal app to its owner 
 
 1. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) with the redirect URI `http://127.0.0.1:8888/callback`.
 2. Copy `.env.example` to `.env` and set `SPOTIFY_CLIENT_ID` to its Client ID.
-3. Run `npm start` and sign in from the playapp window.
+3. Run `npm start` and sign in from the AltJam window.
 
 The [install guide](docs/install-guide.md) covers everyday use.
 
@@ -66,7 +66,7 @@ The [design doc](docs/design-doc.md) records each decision and the reason for it
 
 ## Privacy
 
-- Everything is stored on your PC. playapp has no server and no analytics, and talks only to Spotify.
+- Everything is stored on your PC. AltJam has no server and no analytics, and talks only to Spotify.
 - Apps are matched by program name. Window titles are never stored or logged. They're only checked to recognise Windows' own screens, such as Alt-Tab.
 - Sign-in happens in your browser with PKCE, so there's no client secret. Tokens are encrypted on disk and never reach the window.
 
@@ -74,7 +74,7 @@ The [design doc](docs/design-doc.md) records each decision and the reason for it
 
 Electron, TypeScript, SQLite (`node:sqlite`), Vitest and electron-builder. The only runtime dependency is [`@paymoapp/active-window`](https://www.npmjs.com/package/@paymoapp/active-window), which reports the focused window.
 
-I built playapp using [Claude Code](https://claude.com/claude-code).
+I built AltJam using [Claude Code](https://claude.com/claude-code).
 
 ## Development
 
@@ -92,7 +92,7 @@ The code is in `src/`: `main` (switching logic, database, Spotify, tray), `rende
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. You don't need Spotify to work on playapp: mock mode is enough for most changes. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps and a short tour of the code.
+Bug reports, ideas and pull requests are welcome. You don't need Spotify to work on AltJam: mock mode is enough for most changes. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps and a short tour of the code.
 
 ## Licence
 
@@ -100,4 +100,4 @@ Bug reports, ideas and pull requests are welcome. You don't need Spotify to work
 
 ---
 
-playapp is a personal project and isn't affiliated with or endorsed by Spotify.
+AltJam is a personal project and isn't affiliated with or endorsed by Spotify.

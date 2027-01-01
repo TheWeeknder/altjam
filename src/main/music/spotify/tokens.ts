@@ -1,4 +1,4 @@
-/** The Spotify tokens playapp keeps. Never log them. */
+/** The Spotify tokens AltJam keeps. Never log them. */
 export type Tokens = {
   accessToken: string;
   refreshToken: string;

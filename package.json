@@ -1,5 +1,5 @@
 {
-  "name": "playapp",
+  "name": "altjam",
   "version": "0.6.0",
   "private": true,
   "license": "MIT",
@@ -34,7 +34,7 @@
   },
   "build": {
     "appId": "dev.playapp.app",
-    "productName": "playapp",
+    "productName": "AltJam",
     "files": [
       "dist/**/*",
       "assets/**/*",

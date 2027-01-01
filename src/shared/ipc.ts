@@ -1,5 +1,5 @@
 /**
- * The settings window's API: what the preload exposes as `window.playapp`, and what the main
+ * The settings window's API: what the preload exposes as `window.altjam`, and what the main
  * process handles. Types and a few constants, shared by main, preload and renderer.
  * Nothing here can carry a token: views are built from these types, never from auth objects.
  */
@@ -37,7 +37,7 @@ export type AccountView = {
   status: 'mock' | 'signedOut' | 'signingIn' | 'signedIn';
 };
 
-/** "Start playapp when I sign in to Windows" (D34): available only in the packaged app. */
+/** "Start AltJam when I sign in to Windows" (D34): available only in the packaged app. */
 export type StartupView = { available: boolean; on: boolean };
 
 export type AppState = {
@@ -52,7 +52,7 @@ export type AppState = {
   /** When the "Paused by you" pause ends (ms since 1970), or null when not paused (D50). */
   pausedUntil: number | null;
   startup: StartupView;
-  /** "Show a notification when playapp switches or pauses" (D45, D49). */
+  /** "Show a notification when AltJam switches or pauses" (D45, D49). */
   notifications: boolean;
   /** How see-through the window is (D47). */
   glass: GlassLevel;
@@ -60,7 +60,7 @@ export type AppState = {
   textSize: TextSize;
   /** The Windows accent colour as '#rrggbb', or null to use the default blue (D38). */
   accent: string | null;
-  /** The profile whose playlist playapp last started, or null, also for a quiet one (D42: the equalizer and status pill). */
+  /** The profile whose playlist AltJam last started, or null, also for a quiet one (D42: the equalizer and status pill). */
   playingProfileId: number | null;
 };
 
@@ -160,7 +160,7 @@ export interface IpcApi {
   'account:sign-out': { request: undefined; response: AccountView };
   'playback:test': { request: { profileId: number }; response: { status: string } };
   'hold:start': { request: { minutes: HoldMinutes }; response: HoldView };
-  /** "Let playapp switch again": ends the hold and the manual-override pause. */
+  /** "Let AltJam switch again": ends the hold and the manual-override pause. */
   'hold:stop': { request: undefined; response: HoldView };
   'startup:set': { request: { on: boolean }; response: StartupView };
   /** Turns the switch notifications on or off (D45). */
@@ -181,8 +181,8 @@ export const STATE_CHANGED = 'state:changed';
 /** Main -> window push of each new Now Playing view (D43). */
 export const NOW_PLAYING_CHANGED = 'nowplaying:changed';
 
-/** `window.playapp` in the settings window. */
-export type PlayappApi = {
+/** `window.altjam` in the settings window. */
+export type AltJamApi = {
   invoke<C extends Channel>(channel: C, request: Request<C>): Promise<Result<Response<C>>>;
   onStateChanged(listener: (state: AppState) => void): void;
   onNowPlaying(listener: (view: NowPlayingView) => void): void;

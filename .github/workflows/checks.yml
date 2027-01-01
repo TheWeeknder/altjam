@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   checks:
-    runs-on: windows-latest # playapp is Windows-only
+    runs-on: windows-latest # AltJam is Windows-only
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

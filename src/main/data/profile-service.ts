@@ -60,12 +60,12 @@ export class ProfileService {
       if (NEUTRAL_APPS.has(key)) {
         throw new ValidationError(
           'invalid',
-          `${app} is a Windows shell window that playapp always ignores, so it can't be linked.`,
+          `${app} is a Windows shell window that AltJam always ignores, so it can't be linked.`,
           'processName',
         );
       }
       if (key === appKey(this.ownProcess)) {
-        throw new ValidationError('invalid', `${app} is playapp itself, so it can't be linked.`, 'processName');
+        throw new ValidationError('invalid', `${app} is AltJam itself, so it can't be linked.`, 'processName');
       }
       if (this.store.ignoredApps.has(app)) {
         throw new ValidationError(

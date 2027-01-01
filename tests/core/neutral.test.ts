@@ -48,22 +48,22 @@ describe('isNeutral', () => {
   );
 });
 
-describe("playapp's own process", () => {
+describe("AltJam's own process", () => {
   it('is neutral when set (dev: electron.exe), in any casing', () => {
     const dev = createConfig({ profiles: TEST_PROFILES, ownProcess: 'electron.exe' });
     expect(isNeutral(focus('electron.exe'), dev)).toBe(true);
     expect(isNeutral(focus('Electron.EXE'), dev)).toBe(true);
   });
 
-  it('packaged (playapp.exe): playapp.exe is neutral, electron.exe is not', () => {
-    const packaged = createConfig({ profiles: TEST_PROFILES, ownProcess: 'playapp.exe' });
-    expect(isNeutral(focus('playapp.exe'), packaged)).toBe(true);
+  it('packaged (AltJam.exe): AltJam.exe is neutral, electron.exe is not', () => {
+    const packaged = createConfig({ profiles: TEST_PROFILES, ownProcess: 'AltJam.exe' });
+    expect(isNeutral(focus('AltJam.exe'), packaged)).toBe(true);
     expect(isNeutral(focus('electron.exe'), packaged)).toBe(false);
   });
 
   it('without ownProcess, neither is neutral', () => {
     expect(isNeutral(focus('electron.exe'), config)).toBe(false);
-    expect(isNeutral(focus('playapp.exe'), config)).toBe(false);
+    expect(isNeutral(focus('AltJam.exe'), config)).toBe(false);
   });
 });
 

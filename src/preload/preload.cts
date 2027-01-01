@@ -1,10 +1,10 @@
 /**
  * The settings window's preload. Sandboxed, so it must be CommonJS and may only require
  * 'electron'; the imports from shared are types only and vanish at build. It exposes
- * `window.playapp` (invoke on known channels, and the state and Now Playing pushes) and never ipcRenderer itself.
+ * `window.altjam` (invoke on known channels, and the state and Now Playing pushes) and never ipcRenderer itself.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AppState, Channel, NowPlayingView, PlayappApi } from '../shared/ipc.js';
+import type { AltJamApi, AppState, Channel, NowPlayingView } from '../shared/ipc.js';
 
 // Every channel of IpcApi. The main process has its own list (ipc/validate.ts), which can't be required here.
 const CHANNELS = [
@@ -47,7 +47,7 @@ void allChannelsListed;
 
 const allowed = new Set<string>(CHANNELS);
 
-const api: PlayappApi = {
+const api: AltJamApi = {
   invoke: (channel, request) =>
     allowed.has(channel)
       ? ipcRenderer.invoke(channel, request)
@@ -60,4 +60,4 @@ const api: PlayappApi = {
   },
 };
 
-contextBridge.exposeInMainWorld('playapp', api);
+contextBridge.exposeInMainWorld('altjam', api);

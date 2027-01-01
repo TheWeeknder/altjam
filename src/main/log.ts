@@ -3,9 +3,9 @@ import path from 'node:path';
 
 let logFile: string | null = null;
 
-/** Also write log lines to `<dir>/playapp.log` (so the packaged app, which has no console, can be checked). */
+/** Also write log lines to `<dir>/altjam.log` (so the packaged app, which has no console, can be checked). */
 export function logToFile(dir: string): void {
-  logFile = path.join(dir, 'playapp.log');
+  logFile = path.join(dir, 'altjam.log');
 }
 
 /** One timestamped line. Never pass window titles, tokens or personal data here. */

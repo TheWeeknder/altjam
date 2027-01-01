@@ -21,13 +21,13 @@ describe('13. config validation', () => {
     ).toThrow(/"code\.exe" is in two profiles \("focus" and "productivity"\)/);
   });
 
-  it("throws when playapp's own process is in a profile", () => {
+  it("throws when AltJam's own process is in a profile", () => {
     expect(() =>
       createConfig({
-        profiles: [{ id: 'focus', playlistId: 'a', apps: ['Code.exe', 'Playapp.exe'] }],
-        ownProcess: 'playapp.exe',
+        profiles: [{ id: 'focus', playlistId: 'a', apps: ['Code.exe', 'Altjam.exe'] }],
+        ownProcess: 'AltJam.exe',
       }),
-    ).toThrow(/"Playapp\.exe" is playapp itself/);
+    ).toThrow(/"Altjam\.exe" is AltJam itself/);
   });
 
   it('throws when a profile has no apps', () => {
@@ -79,7 +79,7 @@ describe('14. case-insensitive process names (config lookup)', () => {
 describe('built-in neutral windows can not be linked', () => {
   it.each(['SearchHost.exe', 'lockapp.exe', 'ShellExperienceHost.exe', 'SHELLHOST.EXE'])('rejects %s', (app) => {
     expect(() => createConfig({ profiles: [{ id: 'p', playlistId: 'x', apps: [app] }] })).toThrow(
-      `App "${app}" is a Windows shell window that playapp always ignores, so it can't be in profile "p".`,
+      `App "${app}" is a Windows shell window that AltJam always ignores, so it can't be in profile "p".`,
     );
   });
 
