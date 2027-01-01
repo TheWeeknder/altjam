@@ -34,8 +34,18 @@ export type SettingsView = {
 
 export type AccountView = {
   mode: 'mock' | 'spotify';
-  status: 'mock' | 'signedOut' | 'signingIn' | 'signedIn';
+  /** noClientId: the user hasn't made their own Spotify app yet (D72). */
+  status: 'mock' | 'noClientId' | 'signedOut' | 'signingIn' | 'signedIn';
+  /** False when the Client ID comes from a .env, which the window can't change. */
+  canChangeId: boolean;
 };
+
+/** What the user registers in their Spotify app. Spotify accepts any port with PKCE, so the real one differs. */
+export const REDIRECT_URI = 'http://127.0.0.1:8888/callback';
+
+/** The web pages the window can open in the browser (D72), and no others. */
+export const WEB_PAGES = ['dashboard', 'terms', 'privacy'] as const;
+export type WebPage = (typeof WEB_PAGES)[number];
 
 /** "Start AltJam when I sign in to Windows" (D34): available only in the packaged app. */
 export type StartupView = { available: boolean; on: boolean };
@@ -155,9 +165,15 @@ export interface IpcApi {
   'nowplaying:open': { request: undefined; response: null };
   'player:control': { request: { action: PlayerAction }; response: null };
   'player:volume': { request: { percent: number }; response: null };
+  /** Saves the user's own Client ID and signs out (D72). */
+  'account:set-client-id': { request: { clientId: string }; response: AccountView };
   'account:sign-in': { request: undefined; response: AccountView };
+  'account:cancel-sign-in': { request: undefined; response: null };
   /** Deletes the saved sign-in on this PC (D33). */
   'account:sign-out': { request: undefined; response: AccountView };
+  /** Puts REDIRECT_URI on the clipboard. */
+  'redirect-uri:copy': { request: undefined; response: null };
+  'web:open': { request: { page: WebPage }; response: null };
   'playback:test': { request: { profileId: number }; response: { status: string } };
   'hold:start': { request: { minutes: HoldMinutes }; response: HoldView };
   /** "Let AltJam switch again": ends the hold and the manual-override pause. */

@@ -1039,7 +1039,7 @@ header.hero {
   list-style: none;
 }
 
-.setup li {
+.setup > li {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
@@ -1068,6 +1068,37 @@ header.hero {
 
 .setup .next .muted {
   font-weight: 400;
+}
+
+/* How to make a Spotify app and the field for its Client ID (D72). */
+.client-id {
+  flex: 1 1 100%;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.client-id ol {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding-left: 1.6em;
+}
+
+.client-id li .row {
+  margin-top: 6px;
+}
+
+.client-id p .link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.client-id code {
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  background: rgb(0 0 0 / 0.28);
+  border-radius: 8px;
 }
 
 /* Get started above a playing song. */

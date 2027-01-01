@@ -1,13 +1,14 @@
 import type { NowPlayingProblem, NowPlayingView } from '../../shared/ipc.js';
+import { NOT_ALLOWLISTED } from '../../shared/status.js';
 import { h } from '../dom.js';
-import { clock, findPlaylist, MOCK_NOTE, playlistOf, progressAt, type Track } from '../model.js';
+import { accountText, clock, findPlaylist, MOCK_NOTE, playlistOf, progressAt, type Track } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
 import { errorFor, pageTitle, spotifyLogo } from './common.js';
 
 const PROBLEMS: Record<Exclude<NowPlayingProblem, 'signedOut'>, [string, string]> = {
   mock: ['Mock mode', `Here, ${MOCK_NOTE}`],
   premiumRequired: ['Spotify Premium needed', 'Spotify only lets apps control playback for Premium accounts.'],
-  notAllowlisted: ['Account not allowed yet', 'This Spotify account must be added to the app in the Spotify developer dashboard.'],
+  notAllowlisted: ['Account not allowed yet', NOT_ALLOWLISTED],
   notAllowedNow: ["Spotify doesn't allow that right now", 'Try again in a moment.'],
   quotaExceeded: ["Spotify's limit is reached", 'It can take a few hours to clear. AltJam will try again by itself.'],
   spotifyNotOpen: ['Spotify isn’t open', 'Open the Spotify app on this PC. If you stay in your app, AltJam tries again for a few minutes.'],
@@ -23,6 +24,25 @@ export function nowPlayingPage(ui: Ui, act: Actions): HTMLElement {
 
 function emptyState(ui: Ui, view: Exclude<NowPlayingView, Track>, act: Actions): HTMLElement {
   const problem = view.kind === 'unavailable' ? view.problem : null;
+  const { account } = ui.app;
+  if (problem === 'signedOut' && account.status === 'noClientId') {
+    return h(
+      'div',
+      { class: 'card' },
+      h('h2', {}, 'AltJam needs a Client ID'),
+      h('p', { class: 'lede' }, accountText(account)),
+      h('button', { type: 'button', class: 'primary', onclick: () => act.showClientId(true) }, 'Connect Spotify'),
+    );
+  }
+  if (problem === 'signedOut' && account.status === 'signingIn') {
+    return h(
+      'div',
+      { class: 'card' },
+      h('h2', {}, 'Signing in to Spotify'),
+      h('p', { class: 'lede' }, accountText(account)),
+      h('button', { type: 'button', onclick: () => act.cancelSignIn() }, 'Cancel'),
+    );
+  }
   if (problem === 'signedOut') {
     return h(
       'div',

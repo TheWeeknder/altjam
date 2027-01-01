@@ -1,18 +1,21 @@
 import type { HoldMinutes, HoldView } from '../../shared/hold.js';
-import type {
-  AccountView,
-  AppChoice,
-  AppState,
-  Channel,
-  FailReason,
-  GlassLevel,
-  Request,
-  Response,
-  Result,
-  StartupView,
-  TextSize,
+import {
+  REDIRECT_URI,
+  type AccountView,
+  type AppChoice,
+  type AppState,
+  type Channel,
+  type FailReason,
+  type GlassLevel,
+  type Request,
+  type Response,
+  type Result,
+  type StartupView,
+  type TextSize,
+  type WebPage,
 } from '../../shared/ipc.js';
 import { profileView, settingsView } from '../app-state.js';
+import { checkClientId } from '../config/client-id.js';
 import { normalizePlaylist } from '../config/playlist.js';
 import { appKey } from '../core/config.js';
 import { NEUTRAL_APPS } from '../core/neutral-apps.js';
@@ -25,6 +28,7 @@ import type { PlaylistLengths } from '../music/lengths.js';
 import { QUOTA_MESSAGE, type PlaylistSource, type PlayResult } from '../music/music-provider.js';
 import type { PlayerResult, PlayerSource } from '../music/spotify/player.js';
 import type { NowPlaying } from '../now-playing.js';
+import { NOT_ALLOWLISTED } from '../../shared/status.js';
 import { statusFor } from '../play-controller.js';
 import { CHANNELS, VALIDATORS } from './validate.js';
 
@@ -51,8 +55,14 @@ export type HandlerDeps = {
   player: PlayerSource | null;
   /** Play was pressed in the window: like the tray's Resume, it clears "Paused by you". */
   playPressed: () => void;
+  /** Saves a checked Client ID and signs out (D72). */
+  setClientId: (id: string) => Promise<void>;
   signIn: () => Promise<void>;
+  cancelSignIn: () => void;
   signOut: () => Promise<void>;
+  copyText: (text: string) => void;
+  /** Opens one of WEB_PAGES in the browser. */
+  openWeb: (url: string) => Promise<void>;
   testPlayback: (coreProfileId: string, playlistUri: string) => Promise<PlayResult>;
   /** "Keep current music" (D31); its changes reach the window through the hold callback. */
   holdStart: (minutes: HoldMinutes) => HoldView;
@@ -78,10 +88,16 @@ const FAILURE_MESSAGES: Record<FailReason, string> = {
   signedOut: 'Sign in to Spotify first.',
   spotifyNotOpen: 'Open the Spotify app on this PC, then try again.',
   premiumRequired: 'Playback needs Spotify Premium.',
-  notAllowlisted: "This Spotify account isn't allowed to use AltJam yet: it must be added to the app in the Spotify developer dashboard.",
+  notAllowlisted: NOT_ALLOWLISTED,
   notAllowedNow: "Spotify doesn't allow that right now.",
   quotaExceeded: QUOTA_MESSAGE,
   error: "Spotify didn't answer as expected. Details are in altjam.log.",
+};
+
+const WEB_URLS: Record<WebPage, string> = {
+  dashboard: 'https://developer.spotify.com/dashboard',
+  terms: 'https://github.com/TheWeeknder/altjam/blob/main/TERMS.md',
+  privacy: 'https://github.com/TheWeeknder/altjam/blob/main/PRIVACY.md',
 };
 
 type Runs = { [C in Channel]: (request: Request<C>) => Response<C> | Promise<Response<C>> };
@@ -98,6 +114,7 @@ const CHANGES: ReadonlySet<Channel> = new Set<Channel>([
   'settings:update',
   'ignored:add',
   'ignored:remove',
+  'account:set-client-id',
   'account:sign-in',
   'account:sign-out',
   'startup:set',
@@ -206,9 +223,24 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         },
       ),
     'player:volume': ({ percent }) => command((player) => player.setVolume(percent)),
+    'account:set-client-id': async ({ clientId }) => {
+      const { status, canChangeId } = deps.account();
+      if (!canChangeId) throw new ValidationError('unavailable', 'The Client ID comes from the .env file. Change it there.');
+      if (status === 'signingIn') throw new ValidationError('conflict', 'Cancel the sign-in first.');
+      const id = checkClientId(clientId);
+      if (id === null) {
+        throw new ValidationError('invalid', 'That isn’t a Client ID. It has 32 letters and numbers, and is shown in your app’s settings in the Spotify dashboard.', 'clientId');
+      }
+      await deps.setClientId(id);
+      return deps.account();
+    },
     'account:sign-in': async () => {
       await deps.signIn();
       return deps.account();
+    },
+    'account:cancel-sign-in': () => {
+      deps.cancelSignIn();
+      return null;
     },
     'account:sign-out': async () => {
       const { status } = deps.account();
@@ -216,6 +248,14 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       if (status === 'signingIn') throw new ValidationError('conflict', 'Finish signing in in the browser first.');
       await deps.signOut();
       return deps.account();
+    },
+    'redirect-uri:copy': () => {
+      deps.copyText(REDIRECT_URI);
+      return null;
+    },
+    'web:open': async ({ page }) => {
+      await deps.openWeb(WEB_URLS[page]);
+      return null;
     },
     'hold:start': ({ minutes }) => deps.holdStart(minutes),
     'hold:stop': () => deps.holdStop(),

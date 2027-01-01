@@ -213,33 +213,36 @@ describe('settings', () => {
 
 describe('account', () => {
   it('describes each status and offers sign-in only when signed out', () => {
-    expect(accountText({ mode: 'mock', status: 'mock' })).toMatch(/^Mock mode/);
-    expect(accountText({ mode: 'spotify', status: 'signingIn' })).toBe('Signing in… finish in the browser.');
-    expect(canSignIn({ mode: 'spotify', status: 'signedOut' })).toBe(true);
-    expect(canSignIn({ mode: 'spotify', status: 'signedIn' })).toBe(false);
-    expect(canSignIn({ mode: 'spotify', status: 'signingIn' })).toBe(false);
-    expect(canSignIn({ mode: 'mock', status: 'mock' })).toBe(false);
+    expect(accountText({ mode: 'mock', status: 'mock', canChangeId: false })).toMatch(/^Mock mode/);
+    expect(accountText({ mode: 'spotify', status: 'signingIn', canChangeId: true })).toMatch(/^Signing in… finish in the browser\. If Spotify shows an error/);
+    expect(canSignIn({ mode: 'spotify', status: 'signedOut', canChangeId: true })).toBe(true);
+    expect(canSignIn({ mode: 'spotify', status: 'signedIn', canChangeId: true })).toBe(false);
+    expect(canSignIn({ mode: 'spotify', status: 'signingIn', canChangeId: true })).toBe(false);
+    expect(canSignIn({ mode: 'mock', status: 'mock', canChangeId: false })).toBe(false);
   });
 
   it('offers sign-out only when signed in (D33)', () => {
-    expect(canSignOut({ mode: 'spotify', status: 'signedIn' })).toBe(true);
-    expect(canSignOut({ mode: 'spotify', status: 'signedOut' })).toBe(false);
-    expect(canSignOut({ mode: 'spotify', status: 'signingIn' })).toBe(false);
-    expect(canSignOut({ mode: 'mock', status: 'mock' })).toBe(false);
+    expect(canSignOut({ mode: 'spotify', status: 'signedIn', canChangeId: true })).toBe(true);
+    expect(canSignOut({ mode: 'spotify', status: 'signedOut', canChangeId: true })).toBe(false);
+    expect(canSignOut({ mode: 'spotify', status: 'signingIn', canChangeId: true })).toBe(false);
+    expect(canSignOut({ mode: 'mock', status: 'mock', canChangeId: false })).toBe(false);
   });
 });
 
 describe('first-run steps (D35)', () => {
-  const signedIn = { mode: 'spotify', status: 'signedIn' } as const;
-  const signedOut = { mode: 'spotify', status: 'signedOut' } as const;
-  const mock = { mode: 'mock', status: 'mock' } as const;
+  const signedIn = { mode: 'spotify', status: 'signedIn', canChangeId: true } as const;
+  const signedOut = { mode: 'spotify', status: 'signedOut', canChangeId: true } as const;
+  const noId = { mode: 'spotify', status: 'noClientId', canChangeId: true } as const;
+  const mock = { mode: 'mock', status: 'mock', canChangeId: false } as const;
   const playlist = { uri: 'mock:focus', name: null };
   const done = (account: Parameters<typeof setupSteps>[0], profiles: ProfileView[]) =>
     setupSteps(account, profiles).map((step) => step.done);
 
   it('nothing done on a fresh start', () => {
-    expect(done(signedOut, [])).toEqual([false, false, false, false]);
+    expect(done(noId, [])).toEqual([false, false, false, false, false]);
+    expect(done(signedOut, [])).toEqual([true, false, false, false, false]);
     expect(setupSteps(signedOut, []).map((step) => step.label)).toEqual([
+      'Connect your own Spotify app',
       'Sign in to Spotify',
       'Create a profile',
       'Add an app to it',
@@ -248,23 +251,24 @@ describe('first-run steps (D35)', () => {
   });
 
   it('ticks each step as it is done', () => {
-    expect(done(signedIn, [])).toEqual([true, false, false, false]);
-    expect(done(signedIn, [profile(1, 'a')])).toEqual([true, true, false, false]);
-    expect(done(signedIn, [profile(1, 'a', ['Code.exe'])])).toEqual([true, true, true, false]);
-    expect(done(signedIn, [profile(1, 'a', ['Code.exe'], playlist)])).toEqual([true, true, true, true]);
+    expect(done(signedIn, [])).toEqual([true, true, false, false, false]);
+    expect(done(signedIn, [profile(1, 'a')])).toEqual([true, true, true, false, false]);
+    expect(done(signedIn, [profile(1, 'a', ['Code.exe'])])).toEqual([true, true, true, true, false]);
+    expect(done(signedIn, [profile(1, 'a', ['Code.exe'], playlist)])).toEqual([true, true, true, true, true]);
   });
 
   it('a playlist on one profile and an app on another is not an active profile', () => {
-    expect(done(signedIn, [profile(1, 'a', ['Code.exe']), profile(2, 'b', [], playlist)])).toEqual([true, true, true, false]);
+    expect(done(signedIn, [profile(1, 'a', ['Code.exe']), profile(2, 'b', [], playlist)])).toEqual([true, true, true, true, false]);
   });
 
-  it('signing in is not needed in mock mode', () => {
+  it('needs no Spotify app or sign-in in mock mode', () => {
+    expect(setupSteps(mock, [])).toHaveLength(4);
     expect(setupSteps(mock, [])[0]).toMatchObject({ label: 'Sign in to Spotify (not needed in mock mode)', done: true });
   });
 
-  it('offers no second sign-in while the browser has the first one (D69)', () => {
-    expect(setupSteps(signedOut, [])[0]).toMatchObject({ done: false, button: 'Sign in to Spotify' });
-    expect(setupSteps({ mode: 'spotify', status: 'signingIn' }, [])[0]).toMatchObject({ done: false, button: null, help: 'Finish in your browser.' });
+  it('offers Cancel instead of a second sign-in while the browser has the first one (D69, D72)', () => {
+    expect(setupSteps(signedOut, [])[1]).toMatchObject({ done: false, button: 'Sign in to Spotify' });
+    expect(setupSteps({ mode: 'spotify', status: 'signingIn', canChangeId: true }, [])[1]).toMatchObject({ done: false, action: 'cancelSignIn', button: 'Cancel' });
   });
 
   it('goes on with the profile that has apps, or else the first one (D69)', () => {

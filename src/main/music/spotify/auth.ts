@@ -8,7 +8,7 @@ import type { Tokens, TokenStore } from './tokens.js';
 const ACCOUNTS_URL = 'https://accounts.spotify.com';
 const SCOPES = 'playlist-read-private user-read-playback-state user-modify-playback-state';
 const REDIRECT_HOST = '127.0.0.1'; // never "localhost" (Spotify rejects it)
-const REDIRECT_PATH = '/callback'; // any loopback port is accepted with PKCE if the path matches
+const REDIRECT_PATH = '/callback'; // as in REDIRECT_URI: any loopback port is accepted with PKCE if the path matches
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 const REFRESH_EARLY_MS = 60_000; // refresh a bit before expiry, which saves a wasted 401 call
 
@@ -23,7 +23,8 @@ export interface TokenSource {
 }
 
 export type AuthDeps = {
-  clientId: string;
+  /** null until the user has saved one (D72): then nobody is signed in. */
+  clientId: string | null;
   store: TokenStore;
   openUrl: (url: string) => Promise<void>;
   fetch: typeof fetch;
@@ -36,11 +37,30 @@ export type AuthDeps = {
 /** Authorization Code with PKCE (S256): system browser + loopback redirect. No client secret. */
 export class SpotifyAuth implements TokenSource {
   tokenRequests = 0;
+  private clientId: string | null;
+  /** Ends the wait for the browser; null when no sign-in is under way. */
+  private waiting: AbortController | null = null;
 
-  constructor(private readonly deps: AuthDeps) {}
+  constructor(private readonly deps: AuthDeps) {
+    this.clientId = deps.clientId;
+  }
+
+  hasClientId(): boolean {
+    return this.clientId !== null;
+  }
+
+  /** Another Client ID (D72). Tokens only work with the ID they were made with, so they're deleted. */
+  async setClientId(id: string): Promise<void> {
+    this.clientId = id;
+    await this.deps.store.clear();
+  }
 
   isSignedIn(): boolean {
-    return this.deps.store.load() !== null;
+    return this.tokens() !== null;
+  }
+
+  private tokens(): Tokens | null {
+    return this.clientId === null ? null : this.deps.store.load();
   }
 
   /**
@@ -53,7 +73,7 @@ export class SpotifyAuth implements TokenSource {
 
   /** A valid access token, refreshed first if it expires within a minute. */
   async accessToken(): Promise<string> {
-    const tokens = this.deps.store.load();
+    const tokens = this.tokens();
     if (tokens === null) throw new SignedOutError('Not signed in to Spotify.');
     if (tokens.expiresAt - this.deps.scheduler.now() > REFRESH_EARLY_MS) return tokens.accessToken;
     return this.refresh();
@@ -61,13 +81,16 @@ export class SpotifyAuth implements TokenSource {
 
   /** New access token. Spotify may also rotate the refresh token: if so, keep the new one. */
   async refresh(): Promise<string> {
-    const current = this.deps.store.load();
-    if (current === null) throw new SignedOutError('Not signed in to Spotify.');
+    const current = this.tokens();
+    const { clientId } = this;
+    if (current === null || clientId === null) throw new SignedOutError('Not signed in to Spotify.');
     const json = await this.tokenRequest({
       grant_type: 'refresh_token',
       refresh_token: current.refreshToken,
-      client_id: this.deps.clientId,
+      client_id: clientId,
     });
+    // Signed out, or another Client ID, while Spotify answered: these tokens must not come back.
+    if (this.clientId !== clientId || this.tokens() === null) throw new SignedOutError('Not signed in to Spotify.');
     const tokens = this.toTokens(json, current.refreshToken);
     await this.deps.store.save(tokens);
     return tokens.accessToken;
@@ -75,6 +98,10 @@ export class SpotifyAuth implements TokenSource {
 
   /** Opens the browser, waits for the callback on 127.0.0.1 (a free port), and saves the tokens. */
   async login(): Promise<void> {
+    const { clientId } = this;
+    if (clientId === null) throw new Error('No Client ID yet.');
+    const waiting = new AbortController();
+    this.waiting = waiting;
     const verifier = generateVerifier();
     const state = generateState();
     const server = await listen();
@@ -83,7 +110,7 @@ export class SpotifyAuth implements TokenSource {
 
     const url = new URL('/authorize', ACCOUNTS_URL);
     url.search = new URLSearchParams({
-      client_id: this.deps.clientId,
+      client_id: clientId,
       response_type: 'code',
       redirect_uri: redirectUri,
       state,
@@ -96,8 +123,9 @@ export class SpotifyAuth implements TokenSource {
     try {
       this.deps.log(`sign in: waiting for Spotify on port ${port}`);
       await this.deps.openUrl(url.toString());
-      code = await this.waitForCallback(server, state);
+      code = await this.waitForCallback(server, state, waiting.signal);
     } finally {
+      this.waiting = null;
       server.closeAllConnections();
       server.close();
     }
@@ -106,20 +134,31 @@ export class SpotifyAuth implements TokenSource {
       grant_type: 'authorization_code',
       code,
       redirect_uri: redirectUri, // must equal the one sent to /authorize
-      client_id: this.deps.clientId,
+      client_id: clientId,
       code_verifier: verifier,
     });
     await this.deps.store.save(this.toTokens(json));
   }
 
+  /** Stops waiting for the browser: with a wrong Client ID, Spotify shows an error there and never comes back (D72). */
+  cancelLogin(): void {
+    this.waiting?.abort();
+  }
+
   /** Resolves with the authorization code once Spotify redirects back; checks `error` and `state`. */
-  private waitForCallback(server: Server, expectedState: string): Promise<string> {
+  private waitForCallback(server: Server, expectedState: string, cancelled: AbortSignal): Promise<string> {
     const { scheduler } = this.deps;
     return new Promise((resolve, reject) => {
       const timer = scheduler.setTimeout(
         () => reject(new Error('Sign-in timed out after 5 minutes.')),
         LOGIN_TIMEOUT_MS,
       );
+      const cancel = () => {
+        scheduler.clearTimeout(timer);
+        reject(new Error('Cancelled.'));
+      };
+      if (cancelled.aborted) return cancel();
+      cancelled.addEventListener('abort', cancel);
 
       server.on('request', (req, res) => {
         const url = new URL(req.url ?? '/', `http://${REDIRECT_HOST}`);
@@ -157,7 +196,7 @@ export class SpotifyAuth implements TokenSource {
 
     if (!response.ok) {
       if (json.error === 'invalid_grant' && params['grant_type'] === 'refresh_token') {
-        await this.deps.store.clear();
+        if (this.clientId === params['client_id']) await this.deps.store.clear();
         throw new SignedOutError('Spotify rejected the saved sign-in (invalid_grant). Sign in again.');
       }
       throw new Error(`Token request failed: ${response.status} ${json.error ?? ''}`.trim());

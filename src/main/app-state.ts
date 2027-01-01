@@ -26,16 +26,17 @@ export function settingsView(settings: SettingsRecord, ignoredApps: string[]): S
 }
 
 /**
- * The account as the window may see it. Takes only `isSignedIn`, so no token, email or other
- * account detail can end up in a view.
+ * The account as the window may see it. Takes only yes-or-no answers, so no token, Client ID, email
+ * or other account detail can end up in a view.
  */
 export function accountView(
-  auth: { isSignedIn(): boolean } | null,
+  auth: { isSignedIn(): boolean; hasClientId(): boolean } | null,
   signingIn: boolean,
+  canChangeId: boolean,
 ): AccountView {
-  if (auth === null) return { mode: 'mock', status: 'mock' };
-  if (signingIn) return { mode: 'spotify', status: 'signingIn' };
-  return { mode: 'spotify', status: auth.isSignedIn() ? 'signedIn' : 'signedOut' };
+  if (auth === null) return { mode: 'mock', status: 'mock', canChangeId: false };
+  const status = !auth.hasClientId() ? 'noClientId' : signingIn ? 'signingIn' : auth.isSignedIn() ? 'signedIn' : 'signedOut';
+  return { mode: 'spotify', status, canChangeId };
 }
 
 /** Readable names for the fixed system entries (section 5): shown read-only in the window. */

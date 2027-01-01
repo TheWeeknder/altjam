@@ -1,11 +1,11 @@
 import path from 'node:path';
-import { app, dialog, nativeImage, Notification, shell, systemPreferences } from 'electron';
+import { app, clipboard, dialog, nativeImage, Notification, shell, systemPreferences } from 'electron';
 import { accentColor, accountView, buildAppState } from './app-state.js';
 import { AppNames } from './apps/app-names.js';
 import { RecentApps } from './apps/recent-apps.js';
 import { listApps } from './apps/running-apps.js';
 import { resolveWebApps, WebApps, withWebApps } from './apps/web-apps.js';
-import { resolveClientId } from './config/client-id.js';
+import { resolveClientId, saveClientId } from './config/client-id.js';
 import { appKey } from './core/config.js';
 import { Switcher } from './core/switcher.js';
 import { ConfigService, coreProfileId } from './data/config-service.js';
@@ -86,21 +86,21 @@ async function main(): Promise<void> {
   // ID in use, and with the installed app's ID, that app's toasts would show Electron's icon and name.
   // The ID keeps the old name (D71), so Windows and the installer see an update of the same app.
   app.setAppUserModelId(app.isPackaged ? 'dev.playapp.app' : 'dev.playapp.app.dev');
-  // .env: the repo root in dev, the userData folder when packaged.
-  const settingsDir = app.isPackaged ? dataDir : app.getAppPath();
   const distDir = path.join(app.getAppPath(), 'dist');
-  const clientId = resolveClientId({ packaged: app.isPackaged, repoDir: app.getAppPath(), dataDir, distDir });
-  const music = await setupMusic(clientId?.id ?? null, dataDir, (text) => stateHub.setStatus(text));
-  log(
-    `AltJam starting (settings from ${settingsDir}, provider: ${music.provider.name}` +
-      `${clientId === null ? '' : `, Client ID: ${clientId.source}`})`,
-  );
-
   // Profiles and settings live in userData/altjam.db (D8), never in the repo.
-  // electron.exe in dev, AltJam.exe packaged: its tray menu takes focus and must not cancel a dwell.
-  const ownProcess = path.win32.basename(process.execPath);
   const db = Db.open(path.join(dataDir, 'altjam.db'));
   const store = createSqliteStore(db);
+
+  const clientId = resolveClientId({ packaged: app.isPackaged, repoDir: app.getAppPath(), dataDir, meta: store.meta });
+  const canChangeId = app.isPackaged && clientId?.source !== '.env';
+  const mock = clientId === null && !app.isPackaged; // only for development (D72)
+  const music = await setupMusic(clientId?.id ?? null, mock, dataDir, (text) => stateHub.setStatus(text));
+  const account = () => accountView(music.auth, music.isSigningIn(), canChangeId);
+  // No folder path: it has the Windows user name in it, and people share this log.
+  log(`AltJam starting (provider: ${music.provider.name}, Client ID: ${clientId?.source ?? 'none'})`);
+
+  // electron.exe in dev, AltJam.exe packaged: its tray menu takes focus and must not cancel a dwell.
+  const ownProcess = path.win32.basename(process.execPath);
   const configService = new ConfigService(store, ownProcess);
   const profiles = new ProfileService(store, configService, ownProcess);
   const settings = new SettingsService(store, configService, ownProcess);
@@ -145,7 +145,7 @@ async function main(): Promise<void> {
         profiles: profiles.list(),
         settings: settings.get(),
         ignoredApps: settings.ignoredApps(),
-        account: accountView(music.auth, music.isSigningIn()),
+        account: account(),
         trayStatus,
         hold: holdView(switcher.holdState()),
         pausedUntil: switcher.pausedUntil(),
@@ -249,13 +249,20 @@ async function main(): Promise<void> {
     stateHub.setStatus(await music.signIn());
     nowPlaying.soon(0);
   };
+  /** After a sign-out or another Client ID: the covers and lengths belong to the account that left. */
+  const signedOut = (status: string): void => {
+    covers.clear();
+    lengths.remember([]);
+    stateHub.setStatus(status);
+    nowPlaying.soon(0);
+  };
 
   registerIpc(
     createHandlers({
       profiles,
       settings,
       state: () => stateHub.snapshot(),
-      account: () => accountView(music.auth, music.isSigningIn()),
+      account,
       recentApps: () => recentApps.list(),
       runningApps: async (all) => {
         const [programs, web] = await Promise.all([listApps(!all), webApps.open()]);
@@ -278,12 +285,14 @@ async function main(): Promise<void> {
         log('window: play');
       },
       signIn,
-      signOut: async () => {
-        covers.clear(); // they belong to the account that signed out
-        lengths.remember([]);
-        stateHub.setStatus(await music.signOut());
-        nowPlaying.soon(0);
+      cancelSignIn: () => music.cancelSignIn(),
+      signOut: async () => signedOut(await music.signOut()),
+      setClientId: async (id) => {
+        saveClientId(store.meta, id);
+        signedOut(await music.setClientId(id));
       },
+      copyText: (text) => clipboard.writeText(text),
+      openWeb: (url) => shell.openExternal(url),
       testPlayback: (profileId, uri) => player.test(profileId, uri),
       holdStart: (minutes) => startHold(minutes, 'window'),
       holdStop: () => letSwitchAgain('window: let AltJam switch again'),
@@ -319,7 +328,8 @@ async function main(): Promise<void> {
     },
     onSignIn: () => {
       log('tray: sign in');
-      void signIn();
+      if (account().status === 'noClientId') settingsWindow.open(); // the steps are there (D72)
+      else void signIn();
     },
     onHold: (minutes) => void startHold(minutes, 'tray'),
     onResume: () => void letSwitchAgain('tray: resume'),

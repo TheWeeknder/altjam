@@ -9,6 +9,10 @@ export const PLAYING = 'Playing: ';
 export const QUIET = 'Quiet: ';
 export const PAUSED_BY_YOU = 'Paused by you';
 
+/** What to do about `notAllowlisted`, now that everyone has their own Spotify app (D72). */
+export const NOT_ALLOWLISTED =
+  'Sign in with the Spotify account that made the Client ID, or add this account under User Management in the Spotify dashboard.';
+
 /** Why nothing plays, in the tray's words. */
 export const FAIL_STATUS: Record<FailReason, string> = {
   signedOut: 'Signed out',

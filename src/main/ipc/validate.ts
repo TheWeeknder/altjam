@@ -1,6 +1,6 @@
-import { PLAYLIST_INPUT_MAX, PLAYLIST_NAME_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
+import { CLIENT_ID_INPUT_MAX, PLAYLIST_INPUT_MAX, PLAYLIST_NAME_MAX, PROCESS_NAME_MAX, PROFILE_NAME_MAX } from '../../shared/limits.js';
 import { HOLD_PRESETS_MIN } from '../../shared/hold.js';
-import { GLASS_LEVELS, TEXT_SIZES, type Channel, type PlayerAction, type Request } from '../../shared/ipc.js';
+import { GLASS_LEVELS, TEXT_SIZES, WEB_PAGES, type Channel, type PlayerAction, type Request } from '../../shared/ipc.js';
 import { ValidationError } from '../data/validation.js';
 
 /**
@@ -94,8 +94,12 @@ export const VALIDATORS: Validators = {
   'nowplaying:open': none,
   'player:control': (input) => ({ action: oneOf(object(input, ['action']).action, 'action', PLAYER_ACTIONS) }),
   'player:volume': (input) => ({ percent: integer(object(input, ['percent']).percent, 'percent', 0, 100) }),
+  'account:set-client-id': (input) => ({ clientId: string(object(input, ['clientId']).clientId, 'clientId', CLIENT_ID_INPUT_MAX) }),
   'account:sign-in': none,
+  'account:cancel-sign-in': none,
   'account:sign-out': none,
+  'redirect-uri:copy': none,
+  'web:open': (input) => ({ page: oneOf(object(input, ['page']).page, 'page', WEB_PAGES) }),
   'hold:start': (input) => {
     const { minutes } = object(input, ['minutes']);
     return { minutes: minutes === null ? null : oneOf(minutes, 'minutes', HOLD_PRESETS_MIN, ' or null') };

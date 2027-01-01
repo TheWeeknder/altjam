@@ -20,5 +20,6 @@ export function rangeText({ min, max, unit }: TimingRule): string {
 
 export const PROFILE_NAME_MAX = 40;
 export const PLAYLIST_NAME_MAX = 200;
+export const CLIENT_ID_INPUT_MAX = 200; // an ID has 32 characters; the rest is for spaces pasted with it
 export const PLAYLIST_INPUT_MAX = 300;
 export const PROCESS_NAME_MAX = 260;

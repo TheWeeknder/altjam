@@ -20,26 +20,31 @@ export type Music = {
   provider: MusicProvider & PlaylistSource;
   /** Now Playing and its controls (D43); null in mock mode. */
   player: PlayerSource | null;
-  /** null in mock mode. Only `isSignedIn` is passed on, never tokens. */
-  auth: { isSignedIn(): boolean } | null;
+  /** null in mock mode. Only these are passed on, never tokens or the Client ID. */
+  auth: { isSignedIn(): boolean; hasClientId(): boolean } | null;
   isSigningIn: () => boolean;
   initialStatus: string;
   /** Resolves with the new tray status. Never rejects. */
   signIn: () => Promise<string>;
+  /** Stops waiting for the browser; `signIn` then resolves. */
+  cancelSignIn: () => void;
   /** Deletes the saved sign-in (D33). The music playing now keeps playing. */
   signOut: () => Promise<string>;
+  /** Uses another Client ID from now on, signed out (D72). */
+  setClientId: (id: string) => Promise<string>;
 };
 
 /**
- * Spotify when there's a Client ID (D36); otherwise the mock provider. `onStatus` gets the tray
+ * Spotify, also before there's a Client ID (D72), or the mock provider. `onStatus` gets the tray
  * status while a sign-in waits for the browser.
  */
 export async function setupMusic(
   clientId: string | null,
+  mock: boolean,
   dataDir: string,
   onStatus: (text: string) => void,
 ): Promise<Music> {
-  if (clientId === null) {
+  if (mock) {
     return {
       provider: new MockProvider(log),
       player: null,
@@ -50,7 +55,9 @@ export async function setupMusic(
         log('sign in: no .env Client ID, so the mock provider is used.');
         return MOCK_STATUS;
       },
+      cancelSignIn: () => {},
       signOut: async () => MOCK_STATUS,
+      setClientId: async () => MOCK_STATUS,
     };
   }
 
@@ -70,6 +77,10 @@ export async function setupMusic(
   const provider = new SpotifyProvider(api, auth, hostname(), log);
   const idleStatus = () => (auth.isSignedIn() ? 'Idle' : FAIL_STATUS.signedOut);
   let signingIn = false;
+  const signedOut = (): string => {
+    provider.signedOut();
+    return FAIL_STATUS.signedOut;
+  };
 
   return {
     provider,
@@ -94,11 +105,16 @@ export async function setupMusic(
         signingIn = false;
       }
     },
+    cancelSignIn: () => auth.cancelLogin(),
     signOut: async () => {
       await auth.signOut();
-      provider.signedOut();
       log('sign out');
-      return FAIL_STATUS.signedOut;
+      return signedOut();
+    },
+    setClientId: async (id) => {
+      await auth.setClientId(id);
+      log('new Client ID saved');
+      return signedOut();
     },
   };
 }

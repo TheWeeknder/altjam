@@ -1,52 +1,42 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
+import type { MetaRepository } from '../data/repositories.js';
 
-/** Written into dist/ by scripts/write-client-id.mjs for installer builds only, never committed. */
-export const BUILT_IN_FILE = 'client-id.json';
+const META_KEY = 'spotifyClientId';
 
-export type ClientId = { id: string; source: '.env' | 'built in' };
+export type ClientId = { id: string; source: '.env' | 'saved' };
 
 /**
- * Where the Spotify Client ID comes from (D36). Dev: the repo's .env only. Packaged: a .env in
- * the data folder (so it can override), then the one built into the installer. null = mock mode.
- * The Client ID isn't secret in the PKCE flow, but it's still never logged.
+ * Where the Spotify Client ID comes from (D72): a .env (the repo's in dev, the data folder's when
+ * packaged), then the one the user saved in the window, which only the packaged app uses. The
+ * Client ID isn't secret in the PKCE flow, but it's still never logged.
  */
 export function resolveClientId(where: {
   packaged: boolean;
   repoDir: string;
   dataDir: string;
-  distDir: string;
+  meta: Pick<MetaRepository, 'get'>;
 }): ClientId | null {
-  const fromEnv = readEnv(path.join(where.packaged ? where.dataDir : where.repoDir, '.env'));
+  const file = path.join(where.packaged ? where.dataDir : where.repoDir, '.env');
+  const fromEnv = existsSync(file) ? parseClientId(readFileSync(file, 'utf8')) : null;
   if (fromEnv !== null) return { id: fromEnv, source: '.env' };
-  if (!where.packaged) return null;
-  const builtIn = readBuiltIn(path.join(where.distDir, BUILT_IN_FILE));
-  return builtIn === null ? null : { id: builtIn, source: 'built in' };
+  const saved = where.packaged ? checkClientId(where.meta.get(META_KEY) ?? '') : null;
+  return saved === null ? null : { id: saved, source: 'saved' };
+}
+
+export function saveClientId(meta: Pick<MetaRepository, 'set'>, id: string): void {
+  meta.set(META_KEY, id);
 }
 
 /** SPOTIFY_CLIENT_ID from .env text, or null if it's missing or still the example value. */
 export function parseClientId(envText: string): string | null {
-  return usable(parseEnv(envText)['SPOTIFY_CLIENT_ID']);
+  const id = parseEnv(envText)['SPOTIFY_CLIENT_ID']?.trim() ?? '';
+  return id === '' || id === 'your-client-id-here' ? null : id;
 }
 
-/** The ID, trimmed, or null for a blank, the example value or anything that isn't text. */
-function usable(id: unknown): string | null {
-  const text = typeof id === 'string' ? id.trim() : '';
-  return text === '' || text === 'your-client-id-here' ? null : text;
-}
-
-function readEnv(file: string): string | null {
-  return existsSync(file) ? parseClientId(readFileSync(file, 'utf8')) : null;
-}
-
-/** `{ "clientId": "<id>" }`; anything else counts as missing. */
-function readBuiltIn(file: string): string | null {
-  if (!existsSync(file)) return null;
-  try {
-    const data: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    return typeof data === 'object' && data !== null && 'clientId' in data ? usable(data.clientId) : null;
-  } catch {
-    return null;
-  }
+/** A pasted Client ID without the spaces around it, or null if it can't be one. */
+export function checkClientId(text: string): string | null {
+  const id = text.trim();
+  return /^[0-9a-z]{32}$/i.test(id) ? id : null;
 }

@@ -1,5 +1,5 @@
 import type { HoldMinutes } from '../shared/hold.js';
-import type { AppChoice, AppState, GlassLevel, NowPlayingView, PlayerAction, PlaylistChoiceView, TextSize } from '../shared/ipc.js';
+import type { AppChoice, AppState, GlassLevel, NowPlayingView, PlayerAction, PlaylistChoiceView, TextSize, WebPage } from '../shared/ipc.js';
 import type { SettingKey } from './model.js';
 
 /** Something fetched on demand: shown as a button, "Loading…", the list or an error. */
@@ -10,7 +10,7 @@ export type Loadable<T> =
   | { status: 'failed'; message: string };
 
 /** Where an error from the main process is shown. */
-export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account' | 'hold' | 'startup' | 'notifications' | 'glass' | 'textSize' | 'player';
+export type Scope = 'create' | 'profile' | 'apps' | 'playlist' | 'settings' | 'ignored' | 'account' | 'clientId' | 'hold' | 'startup' | 'notifications' | 'glass' | 'textSize' | 'player';
 
 export type Drafts = {
   newName: string;
@@ -19,6 +19,7 @@ export type Drafts = {
   playlist: string;
   playlistQuery: string;
   ignoreName: string;
+  clientId: string;
 };
 
 /** The window's state: the app state pushed by the main process, plus what's on screen. */
@@ -55,6 +56,10 @@ export type Ui = {
   settingErrors: Partial<Record<SettingKey, string>>;
   /** The timings were just saved: "Saved" shows until the next change (D69). */
   settingsSaved: boolean;
+  /** Settings shows the form for another Client ID (D72). */
+  changingId: boolean;
+  /** The Redirect URI was just copied: "Copied" shows next to it. */
+  redirectCopied: boolean;
   /** While the volume slider is held, nothing is rendered (which would drop the drag). */
   volumeHeld: boolean;
 };
@@ -66,6 +71,7 @@ const emptyDrafts = (): Drafts => ({
   playlist: '',
   playlistQuery: '',
   ignoreName: '',
+  clientId: '',
 });
 
 export function initialUi(app: AppState, nowPlaying: NowPlayingView): Ui {
@@ -92,6 +98,8 @@ export function initialUi(app: AppState, nowPlaying: NowPlayingView): Ui {
     settingDrafts: {},
     settingErrors: {},
     settingsSaved: false,
+    changingId: false,
+    redirectCopied: false,
     volumeHeld: false,
   };
 }
@@ -169,6 +177,12 @@ export type Actions = {
   ignoreApp(processName?: string): void;
   unignoreApp(processName: string): void;
   signIn(): void;
+  cancelSignIn(): void;
+  /** Opens the Client ID form in Settings, or closes it (D72). */
+  showClientId(open: boolean): void;
+  saveClientId(): void;
+  copyRedirectUri(): void;
+  openWeb(page: WebPage): void;
   signOut(): void;
   /** "Start AltJam when I sign in to Windows" (D34). */
   setStartup(on: boolean): void;

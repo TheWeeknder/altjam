@@ -241,24 +241,29 @@ export function settingsChange(
 export const MOCK_NOTE =
   'switching works, but nothing really plays. To use your own Spotify, see “With your own Spotify” in the README.';
 
+/** With a wrong Client ID or Redirect URI, Spotify shows an error in the browser and AltJam hears nothing (D72). */
+const SIGN_IN_STUCK = 'If Spotify shows an error there, cancel and check your Client ID and Redirect URI.';
+
 export function accountText(account: AccountView): string {
   switch (account.status) {
     case 'mock':
       return `Mock mode: ${MOCK_NOTE}`;
+    case 'noClientId':
+      return 'Connect your own Spotify app first. It’s free, but needs Spotify Premium.';
     case 'signedOut':
       return 'Signed out of Spotify.';
     case 'signingIn':
-      return 'Signing in… finish in the browser.';
+      return `Signing in… finish in the browser. ${SIGN_IN_STUCK}`;
     case 'signedIn':
       return 'Signed in to Spotify.';
   }
 }
 
-/** `button` and `help` show on the next step only (D69); no button while the browser has the sign-in. */
+/** `button` and `help` show on the next step only (D69). The first step has the Client ID form instead of a button. */
 export type SetupStep = {
   label: string;
   done: boolean;
-  action: 'signIn' | 'newProfile' | 'addApps' | 'choosePlaylist';
+  action: 'connect' | 'signIn' | 'cancelSignIn' | 'newProfile' | 'addApps' | 'choosePlaylist';
   button: string | null;
   help: string;
 };
@@ -266,13 +271,21 @@ export type SetupStep = {
 /** First-run steps (D35), shown while no profile is active. */
 export function setupSteps(account: AccountView, profiles: readonly ProfileView[]): SetupStep[] {
   const signingIn = account.status === 'signingIn';
+  const connect: SetupStep = {
+    label: 'Connect your own Spotify app',
+    done: account.status !== 'noClientId',
+    action: 'connect',
+    button: null,
+    help: 'Spotify limits how many people can share one, so you make your own. It’s free, but needs Spotify Premium.',
+  };
   return [
+    ...(account.mode === 'mock' ? [] : [connect]), // mock mode needs no Spotify
     {
       label: account.mode === 'mock' ? 'Sign in to Spotify (not needed in mock mode)' : 'Sign in to Spotify',
       done: account.status === 'signedIn' || account.status === 'mock',
-      action: 'signIn',
-      button: signingIn ? null : 'Sign in to Spotify',
-      help: signingIn ? 'Finish in your browser.' : 'Your browser opens. Click Agree there, then come back.',
+      action: signingIn ? 'cancelSignIn' : 'signIn',
+      button: signingIn ? 'Cancel' : 'Sign in to Spotify',
+      help: signingIn ? `Finish in your browser. ${SIGN_IN_STUCK}` : 'Your browser opens. Click Agree there, then come back.',
     },
     {
       label: 'Create a profile',

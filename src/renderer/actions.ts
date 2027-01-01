@@ -80,6 +80,8 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
       ui.tab = tab;
       ui.error = null;
       ui.settingsSaved = false;
+      ui.changingId = false;
+      ui.redirectCopied = false;
       render();
       window.scrollTo(0, 0);
     },
@@ -291,6 +293,36 @@ export function createActions(ui: Ui, root: HTMLElement, render: () => void): Ac
     },
     async signIn() {
       await change('account', 'account:sign-in', undefined);
+    },
+    async cancelSignIn() {
+      await change('account', 'account:cancel-sign-in', undefined);
+    },
+    showClientId(open) {
+      if (ui.tab !== 'settings') actions.showTab('settings');
+      ui.changingId = open;
+      ui.redirectCopied = false;
+      ui.drafts.clientId = '';
+      clearError('clientId');
+      render();
+      focus(open ? 'client-id' : 'change-client-id');
+    },
+    async saveClientId() {
+      if (!(await change('clientId', 'account:set-client-id', { clientId: ui.drafts.clientId })).ok) {
+        focus('client-id');
+        return;
+      }
+      ui.drafts.clientId = '';
+      ui.changingId = false;
+      ui.redirectCopied = false;
+      render();
+      focus(ui.tab === 'settings' ? 'sign-in' : 'setup-next');
+    },
+    async copyRedirectUri() {
+      ui.redirectCopied = (await change('clientId', 'redirect-uri:copy', undefined)).ok;
+      render();
+    },
+    async openWeb(page) {
+      await change('clientId', 'web:open', { page });
     },
     async signOut() {
       await change('account', 'account:sign-out', undefined);

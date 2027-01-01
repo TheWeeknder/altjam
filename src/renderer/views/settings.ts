@@ -3,6 +3,7 @@ import { PROCESS_NAME_MAX } from '../../shared/limits.js';
 import { h, inputValue, submit } from '../dom.js';
 import { accountText, canSignIn, canSignOut, OTHER_ACCOUNT_NOTE, SETTING_FIELDS } from '../model.js';
 import type { Actions, Ui } from '../ui.js';
+import { clientIdForm } from './client-id.js';
 import { card, checkboxRow, draftInput, errorFor, muted, pageTitle } from './common.js';
 
 /** The Spotify account, start with Windows, notifications, text size, window glass, timings and the ignore list: one card each (D42). */
@@ -130,15 +131,26 @@ function startup(ui: Ui, act: Actions): HTMLElement {
 
 function account(ui: Ui, act: Actions): HTMLElement {
   const view = ui.app.account;
+  const title = 'Spotify account';
+  const lede = 'The account AltJam plays your playlists with.';
+  if (view.status === 'noClientId') return card(title, lede, h('p', {}, accountText(view)), clientIdForm(ui, act));
+  if (ui.changingId && view.canChangeId && view.status !== 'signingIn') {
+    const note = 'Saving a Client ID signs you out of Spotify in AltJam. Your profiles stay.';
+    return card(title, lede, h('p', {}, note), clientIdForm(ui, act, () => act.showClientId(false)));
+  }
   return card(
-    'Spotify account',
-    'The account AltJam plays your playlists with.',
+    title,
+    lede,
     h(
       'div',
       { class: 'row' },
       h('span', {}, accountText(view)),
-      canSignIn(view) ? h('button', { type: 'button', class: 'primary', onclick: () => act.signIn() }, 'Sign in to Spotify') : null,
+      canSignIn(view) ? h('button', { type: 'button', class: 'primary', 'data-key': 'sign-in', onclick: () => act.signIn() }, 'Sign in to Spotify') : null,
+      view.status === 'signingIn' ? h('button', { type: 'button', onclick: () => act.cancelSignIn() }, 'Cancel') : null,
       canSignOut(view) ? h('button', { type: 'button', onclick: () => act.signOut() }, 'Sign out') : null,
+      view.canChangeId && view.status !== 'signingIn'
+        ? h('button', { type: 'button', 'data-key': 'change-client-id', onclick: () => act.showClientId(true) }, 'Change Client ID')
+        : null,
     ),
     view.mode === 'spotify' ? muted(OTHER_ACCOUNT_NOTE) : null,
     errorFor(ui, 'account'),

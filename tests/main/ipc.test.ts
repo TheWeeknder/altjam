@@ -18,6 +18,7 @@ import type { NowPlayingView } from '../../src/shared/ipc.js';
 
 const ID = 'AbCdEfGhIjKlMnOpQrSt12'; // synthetic
 const URI = `spotify:playlist:${ID}`;
+const CLIENT_ID = 'synthetic00000000000000000000001';
 const SECRET = 'SECRET-TOKEN-abc123';
 const COVER = 'https://i.scdn.co/image/synthetic-cover';
 const TRACK_VIEW: NowPlayingView = {
@@ -45,6 +46,12 @@ let listAsks: boolean[];
 let signedIn: boolean;
 let signingIn: boolean;
 let mock: boolean;
+let hasId: boolean;
+let canChangeId: boolean;
+let savedIds: string[];
+let cancels: number;
+let copied: string[];
+let pages: string[];
 let signOuts: number;
 let startupOn: boolean | 'unavailable';
 let notify: NotifySetting;
@@ -79,6 +86,12 @@ beforeEach(() => {
   signedIn = false;
   signingIn = false;
   mock = false;
+  hasId = true;
+  canChangeId = true;
+  savedIds = [];
+  cancels = 0;
+  copied = [];
+  pages = [];
   signOuts = 0;
   startupOn = false;
   listAsks = [];
@@ -98,10 +111,12 @@ beforeEach(() => {
   // An auth object that holds real-looking secrets: none of them may ever reach a response.
   const auth = {
     tokens: { accessToken: SECRET, refreshToken: `refresh-${SECRET}` },
+    clientId: SECRET,
     email: 'someone@example.com',
     isSignedIn: () => signedIn,
+    hasClientId: () => hasId,
   };
-  const account = () => accountView(mock ? null : auth, signingIn);
+  const account = () => accountView(mock ? null : auth, signingIn, canChangeId);
   const deps: HandlerDeps = {
     profiles,
     settings,
@@ -165,6 +180,14 @@ beforeEach(() => {
     openInSpotify: async (uri) => {
       opened.push(uri);
     },
+    setClientId: async (id) => {
+      savedIds.push(id);
+      hasId = true;
+      signedIn = false;
+    },
+    cancelSignIn: () => void cancels++,
+    copyText: (text) => void copied.push(text),
+    openWeb: async (url) => void pages.push(url),
     signIn: async () => {
       signedIn = true;
     },
@@ -438,7 +461,7 @@ describe('handlers', () => {
   });
 
   it('sign-in returns the new account status', async () => {
-    expect(await value(handlers['account:sign-in'](undefined))).toEqual({ mode: 'spotify', status: 'signedIn' });
+    expect(await value(handlers['account:sign-in'](undefined))).toEqual({ mode: 'spotify', status: 'signedIn', canChangeId: true });
   });
 
   it('an unexpected error returns a generic message and is logged', async () => {
@@ -472,6 +495,8 @@ describe('handlers', () => {
       'apps:running': { all: true },
       'player:control': { action: 'next' },
       'player:volume': { percent: 40 },
+      'account:set-client-id': { clientId: CLIENT_ID },
+      'web:open': { page: 'privacy' },
       'playlists:length': { uri: URI },
       'playlists:list': { fresh: false },
       'playlists:cover': { uri: URI },
@@ -518,7 +543,7 @@ describe('sign out over IPC (D33)', () => {
 
   it('signs out and returns the new account status', async () => {
     signedIn = true;
-    expect(await value(handlers['account:sign-out'](undefined))).toEqual({ mode: 'spotify', status: 'signedOut' });
+    expect(await value(handlers['account:sign-out'](undefined))).toEqual({ mode: 'spotify', status: 'signedOut', canChangeId: true });
     expect(signOuts).toBe(1);
     expect(changes).toBe(1);
   });
@@ -535,6 +560,57 @@ describe('sign out over IPC (D33)', () => {
     const result = await handlers['account:sign-out'](undefined);
     expect(result).toMatchObject({ ok: false, error: { code: 'unavailable' } });
     expect(signOuts).toBe(0);
+  });
+});
+
+describe("the user's own Client ID over IPC (D72)", () => {
+  const save = (clientId: string) => handlers['account:set-client-id']({ clientId });
+
+  it('saves it without the spaces around it, and pushes the new state', async () => {
+    hasId = false;
+    expect((await value(handlers['state:get'](undefined))).account.status).toBe('noClientId');
+    expect(await value(save(` ${CLIENT_ID} `))).toEqual({ mode: 'spotify', status: 'signedOut', canChangeId: true });
+    expect(savedIds).toEqual([CLIENT_ID]);
+    expect(changes).toBe(1);
+  });
+
+  it('refuses anything else, and never repeats or logs what was pasted', async () => {
+    for (const text of ['', 'not-an-id', `${CLIENT_ID}1`]) {
+      const result = await save(text);
+      expect(result).toMatchObject({ ok: false, error: { code: 'invalid', field: 'clientId' } });
+      if (text !== '') expect(JSON.stringify(result)).not.toContain(text);
+    }
+    expect((await save('x'.repeat(201))).ok).toBe(false);
+    expect((await handlers['account:set-client-id']({ clientId: 12 })).ok).toBe(false);
+    expect(savedIds).toEqual([]);
+    expect(logs).toEqual([]);
+  });
+
+  it('refuses while a sign-in is under way, and when the ID comes from a .env', async () => {
+    signingIn = true;
+    expect(await save(CLIENT_ID)).toMatchObject({ ok: false, error: { code: 'conflict' } });
+    signingIn = false;
+    canChangeId = false;
+    expect(await save(CLIENT_ID)).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    expect(savedIds).toEqual([]);
+  });
+
+  it('cancels a sign-in and copies the Redirect URI', async () => {
+    await value(handlers['account:cancel-sign-in'](undefined));
+    expect(cancels).toBe(1);
+    await value(handlers['redirect-uri:copy'](undefined));
+    expect(copied).toEqual(['http://127.0.0.1:8888/callback']);
+  });
+
+  it('opens the three known pages and nothing else', async () => {
+    for (const page of ['dashboard', 'terms', 'privacy']) await value(handlers['web:open']({ page }));
+    expect(pages).toEqual([
+      'https://developer.spotify.com/dashboard',
+      'https://github.com/TheWeeknder/altjam/blob/main/TERMS.md',
+      'https://github.com/TheWeeknder/altjam/blob/main/PRIVACY.md',
+    ]);
+    for (const page of ['https://example.com', 'file:///C:/', 'toString', '', null]) expect((await handlers['web:open']({ page })).ok).toBe(false);
+    expect(pages).toHaveLength(3);
   });
 });
 
